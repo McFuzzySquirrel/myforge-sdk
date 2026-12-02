@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { validateAuthoredPrd } from "../prd-validation.ts";
+import { sdkRuntimeEnvironment } from "../sdk-runtime-env.ts";
 import { runSdkPrdInterview } from "./sdk-interview.ts";
 
 async function main(): Promise<void> {
@@ -19,7 +20,7 @@ async function main(): Promise<void> {
   const { CopilotClient, RuntimeConnection } = await import("@microsoft/copilot-sdk");
   const client = new CopilotClient({
     mode: "coding-agent",
-    runtime: RuntimeConnection.forSpawnedStdio({ workingDirectory: repoRoot, env: { ...process.env, PWD: repoRoot } }),
+    runtime: RuntimeConnection.forSpawnedStdio({ workingDirectory: repoRoot, env: sdkRuntimeEnvironment(repoRoot) }),
   });
   const rl = createInterface({ input: stdin, output: stdout });
   let promptQueue = Promise.resolve();

@@ -1210,6 +1210,7 @@ async function runEngineSession(opts: EngineOptions): Promise<WorkflowState> {
       state = { ...state, status: "failed" };
       break;
     }
+    if (isComplete(manifest, state)) break;
 
     const ready = ownerUniqueReady(nextReadyTasks(manifest, state));
     // A human review with no operator attestation is a *wait*, not a stop. If it

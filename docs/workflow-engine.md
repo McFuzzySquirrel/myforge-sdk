@@ -246,6 +246,11 @@ supported Copilot account or token and ensure the runtime can reach Copilot.
 Copilot usage is billed under the applicable account plan. This proof does not
 configure BYOK. Node 18 remains supported for the existing non-SDK paths.
 
+Both SDK paths use the runtime bundled with the pinned SDK package. They ignore
+an inherited `COPILOT_CLI_PATH`, which may select a standalone CLI with an
+incompatible runtime protocol; other authentication and environment settings
+are preserved.
+
 Per-task sessions use the task's worktree, inline specialist persona, and
 discovered skill directories. Phase-scoped sessions resume the captured SDK
 session ID; activity output is streamed only when harness activity logging is

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CopilotClient, CreateSessionOptions } from "@microsoft/copilot-sdk";
 import { runSdkPrdInterview } from "./console/sdk-interview.ts";
+import { sdkRuntimeEnvironment } from "./sdk-runtime-env.ts";
 
 test("SDK interview handles approval, questions and multiple conversation turns", async () => {
   const answers = ["y", "2", "use TypeScript", "/exit"];
@@ -104,7 +105,11 @@ test("SDK interview handles a real runtime question and permission using a local
   const client = new sdk.CopilotClient({
     mode: "coding-agent",
     github: { useLoggedInUser: false },
-    runtime: sdk.RuntimeConnection.forSpawnedStdio({ workingDirectory: root, baseDirectory: join(root, ".copilot-test") }),
+    runtime: sdk.RuntimeConnection.forSpawnedStdio({
+      workingDirectory: root,
+      baseDirectory: join(root, ".copilot-test"),
+      env: sdkRuntimeEnvironment(root),
+    }),
   });
   const answers = ["Track ideas", "y", "/exit"];
   const prompts: string[] = [];

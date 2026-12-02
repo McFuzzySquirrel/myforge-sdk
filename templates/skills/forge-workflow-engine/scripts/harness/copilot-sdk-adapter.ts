@@ -12,6 +12,15 @@ type Factory = (repoRoot: string) => Promise<{ client: Client; approveAll: NonNu
 
 class SdkConfigurationError extends Error {}
 
+export function sdkRuntimeEnvironment(
+  repoRoot: string,
+  inheritedEnvironment: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const environment: NodeJS.ProcessEnv = { ...inheritedEnvironment, PWD: repoRoot };
+  delete environment.COPILOT_CLI_PATH;
+  return environment;
+}
+
 const createClient: Factory = async (repoRoot) => {
   const [major = 0, minor = 0] = process.versions.node.split(".").map(Number);
   if (!(major === 20 && minor >= 19 || major === 22 && minor >= 12 || major > 22)) {
@@ -21,7 +30,7 @@ const createClient: Factory = async (repoRoot) => {
   return {
     client: new CopilotClient({
       mode: "coding-agent",
-      runtime: RuntimeConnection.forSpawnedStdio({ workingDirectory: repoRoot, env: { ...process.env, PWD: repoRoot } }),
+      runtime: RuntimeConnection.forSpawnedStdio({ workingDirectory: repoRoot, env: sdkRuntimeEnvironment(repoRoot) }),
     }),
     approveAll,
   };

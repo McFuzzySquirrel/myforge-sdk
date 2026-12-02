@@ -4,6 +4,21 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.131
+
+### Keep Copilot SDK runtime versions aligned
+
+- The Console interview and workflow adapter now use the runtime bundled with
+  the pinned SDK instead of inheriting a potentially incompatible
+  `COPILOT_CLI_PATH`. Existing harnesses and defaults are unchanged.
+
+### Avoid false deadlocks after strict phase completion
+
+- The engine now recognizes a workflow completed by its strict phase gate
+  before treating an empty task frontier as a dependency deadlock.
+
+---
+
 ## December 2026 - v3.130
 
 ### Experiment with the Copilot SDK

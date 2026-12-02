@@ -6,11 +6,22 @@ import test from "node:test";
 import type { AgentDescriptor, ManifestTask } from "../types.ts";
 import { prepareTaskRequest } from "../request.ts";
 import { tempDir } from "../test-support.ts";
-import { CopilotSdkAdapter } from "./copilot-sdk-adapter.ts";
+import { CopilotSdkAdapter, sdkRuntimeEnvironment } from "./copilot-sdk-adapter.ts";
 import { runEngine } from "../engine.ts";
 import type { ExecutionManifest } from "../types.ts";
 
 type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+
+test("SDK runtime uses the pinned bundle instead of an inherited CLI path", () => {
+  const environment = sdkRuntimeEnvironment("/project", {
+    COPILOT_CLI_PATH: "/custom/copilot",
+    COPILOT_TOKEN: "preserved",
+  });
+
+  assert.equal(environment.COPILOT_CLI_PATH, undefined);
+  assert.equal(environment.COPILOT_TOKEN, "preserved");
+  assert.equal(environment.PWD, "/project");
+});
 
 function fixture(t: import("node:test").TestContext) {
   const root = tempDir(t, "forge-sdk-");
@@ -172,7 +183,11 @@ test("SDK adapter executes a file-writing task with a local synthetic model", {
     const client = new sdk.CopilotClient({
       mode: "coding-agent",
       github: { useLoggedInUser: false },
-      runtime: sdk.RuntimeConnection.forSpawnedStdio({ workingDirectory: repoRoot, baseDirectory: join(root, ".copilot-test") }),
+      runtime: sdk.RuntimeConnection.forSpawnedStdio({
+        workingDirectory: repoRoot,
+        baseDirectory: join(root, ".copilot-test"),
+        env: sdkRuntimeEnvironment(repoRoot),
+      }),
     });
     const inference = {
       defaultProvider: "local",

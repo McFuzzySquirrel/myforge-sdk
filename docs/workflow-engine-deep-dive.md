@@ -397,13 +397,15 @@ passed to the Copilot CLI. Select it with `--harness copilot` (or
 
 ### `CopilotSdkAdapter` (experimental)
 
-The opt-in `copilot-sdk` adapter starts a spawned Copilot runtime for each
-invocation, opens or resumes a session in the task's worktree, and inlines the
-specialist into the shared execution file. It supplies skill directories and
-automatically approves tool requests. The adapter returns the SDK's final
-assistant message to the same engine verification and audit gates as the CLI
-adapters. Timeout and cancellation stop the runtime; failed cleanup is
-reported as an exception rather than a successful task. Phase-scoped runs
+The opt-in `copilot-sdk` adapter starts the runtime bundled with the pinned SDK
+for each invocation, opens or resumes a session in the task's worktree, and
+inlines the specialist into the shared execution file. It supplies skill
+directories and automatically approves tool requests. The inherited
+`COPILOT_CLI_PATH` is removed so a host CLI cannot select a protocol-incompatible
+runtime; other environment settings remain available. The adapter returns the
+SDK's final assistant message to the same engine verification and audit gates
+as the CLI adapters. Timeout and cancellation stop the runtime; failed cleanup
+is reported as an exception rather than a successful task. Phase-scoped runs
 capture and reuse the session ID. SDK usage is currently unavailable.
 See [SDK operation and prerequisites](workflow-engine.md#experimental-copilot-sdk).
 

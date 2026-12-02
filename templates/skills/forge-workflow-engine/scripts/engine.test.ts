@@ -458,6 +458,11 @@ test("SDK execution passes through the engine output and validation gates", asyn
     contract: { version: 1, kind: "implementation", requirements: ["Write the result"], acceptanceCriteria: ["Result exists"], constraints: [], references: ["docs/PRD.md"] },
   });
   t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;
+  manifest.phases[0]!.completionPolicy = "strict";
+  manifest.phases[0]!.requiredOutputs = ["result.txt"];
+  manifest.phases[0]!.validationCommands = [`node -e "require('fs').accessSync('result.txt')"`];
+  writeFileSync(fixture.manifestPath, JSON.stringify(manifest), "utf8");
   type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
   const factory: Factory = async (repoRoot) => ({
     approveAll: () => ({ kind: "approve-once" }),
@@ -476,11 +481,17 @@ test("SDK execution passes through the engine output and validation gates", asyn
     },
   }) as unknown as Awaited<ReturnType<Factory>>;
   const state = await runEngine(engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
-    autoCommit: false, allowNoop: false,
+    autoCommit: false, allowNoop: false, runValidation: true,
   }));
+  assert.equal(state.status, "complete");
   assert.equal(state.tasks["1.1"]?.status, "complete");
+  assert.equal(state.phases?.["1"]?.status, "complete");
+  assert.deepEqual(state.blockers, []);
   assert.equal(readFileSync(join(fixture.root, "result.txt"), "utf8"), "verified");
-  assert.match(readFileSync(join(fixture.root, "docs", "EXECUTION-AUDIT.jsonl"), "utf8"), /task\.complete/);
+  const audit = readFileSync(join(fixture.root, "docs", "EXECUTION-AUDIT.jsonl"), "utf8");
+  assert.match(audit, /task\.complete/);
+  assert.match(audit, /phase\.complete/);
+  assert.match(audit, /run\.complete/);
 });
 
 function addStrictDependentPhase(fixture: EngineFixture, phaseOne: Partial<ManifestPhase> = {}): void {
