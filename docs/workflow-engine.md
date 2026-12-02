@@ -167,7 +167,7 @@ forge, refresh the skills and reset the run state:
 
 ```bash
 # 1. Get the fixed forge code (e.g. the release/main branch once merged).
-git clone -b <branch> https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge.git ~/forge-fixed
+git clone -b <branch> https://github.com/McFuzzySquirrel/myforge-sdk.git ~/forge-fixed
 
 # 2. Refresh the forge skills in the existing project. --force overwrites only
 #    the forge *template* agents and skills (including this engine); generated
@@ -261,7 +261,8 @@ usage is currently reported as unavailable.
 For a live smoke check, use a disposable bootstrapped project, review its PRD,
 create a manifest with a small file-writing task and validation command, then
 run that task with `--harness copilot-sdk --execution-mode manual
---selection-scope single --selected-tasks <task-id> --no-auto-commit`. Confirm
+--selection-scope single --selected-tasks <task-id> --run-validation
+--no-auto-commit`. Confirm
 the expected file, validation and task audit record; do not use sensitive
 project content for the experiment. Use `--harness copilot` or another existing
 adapter to return to the previous execution path.

@@ -4,6 +4,19 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.132
+
+### Document the separate SDK experiment
+
+- Identify this repository as an experimental continuation of classic
+  MyForge, document the completed live proof and unchanged defaults, and point
+  source installation instructions at this repository.
+- Add a proposed SDK conversion plan with parity, acceptance, and cutover gates.
+- Earlier entries below are inherited project history, not separate releases of
+  a published MyForge SDK package.
+
+---
+
 ## December 2026 - v3.131
 
 ### Keep Copilot SDK runtime versions aligned

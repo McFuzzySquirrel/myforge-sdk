@@ -1,7 +1,7 @@
 # forge-launcher
 
 One command from zero to auto-build. `forge-launcher` is the cross-platform
-Node.js entry point for [MyForge](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge) -
+Node.js entry point for [MyForge SDK](https://github.com/McFuzzySquirrel/myforge-sdk) -
 it creates a repo, bootstraps the agent/skill templates, captures your idea, and
 drives the pipeline from PRD → agent team → autonomous build.
 
@@ -9,27 +9,20 @@ drives the pipeline from PRD → agent team → autonomous build.
 
 The optional Copilot SDK proof requires Node.js `^20.19.0 || >=22.12.0`
 and Copilot authentication; its autonomous adapter automatically approves
-tool requests. See [SDK limitations](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge/blob/main/docs/workflow-engine.md#experimental-copilot-sdk).
+tool requests. See [SDK limitations](https://github.com/McFuzzySquirrel/myforge-sdk/blob/main/docs/workflow-engine.md#experimental-copilot-sdk).
 
 ## Install
 
-```bash
-npm install -g forge-launcher
-# or, without a global install:
-npx forge-launcher
-```
+The SDK repository does not publish a separate npm package. Install this
+checkout's `forge-launcher` package from source as described in the
+[project README](https://github.com/McFuzzySquirrel/myforge-sdk#option-2-install-the-npm-package-from-source),
+or build it and run `node dist/cli.js` from this package directory.
 
 With npm 11, if the global install reports unapproved install scripts, rerun it
 with explicit approval for the two required packages:
 
 ```bash
-npm install -g --allow-scripts=node-pty,esbuild forge-launcher
-```
-
-For a one-shot `npx` run on npm 11, pass the same approval:
-
-```bash
-npx --allow-scripts=node-pty,esbuild forge-launcher
+npm install -g --allow-scripts=node-pty,esbuild ./forge-launcher-1.0.0-beta.6.tgz
 ```
 
 These commands approve only `node-pty` and `esbuild` for that invocation. The
@@ -121,11 +114,11 @@ without spending tokens).
 
 ## Docs
 
-- [Full project README](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge#readme)
-- [Launcher reference](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge/blob/main/docs/forge-launcher.md)
-- [Forge Console](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge/blob/main/docs/forge-console.md)
-- [Workflow engine](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge/blob/main/docs/workflow-engine.md)
+- [Full project README](https://github.com/McFuzzySquirrel/myforge-sdk#readme)
+- [Launcher reference](https://github.com/McFuzzySquirrel/myforge-sdk/blob/main/docs/forge-launcher.md)
+- [Forge Console](https://github.com/McFuzzySquirrel/myforge-sdk/blob/main/docs/forge-console.md)
+- [Workflow engine](https://github.com/McFuzzySquirrel/myforge-sdk/blob/main/docs/workflow-engine.md)
 
 ## License
 
-[MIT](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge/blob/main/LICENSE)
+[MIT](https://github.com/McFuzzySquirrel/myforge-sdk/blob/main/LICENSE)

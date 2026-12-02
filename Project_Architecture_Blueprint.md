@@ -1,5 +1,9 @@
 # Project Architecture Blueprint
 
+> Historical architecture snapshot inherited from classic MyForge. It predates
+> the separate SDK experiment; use [ARCHITECTURE.md](ARCHITECTURE.md) and the
+> current package guides for current behavior.
+
 **Generated:** 2026-10-06  
 **Scope:** MyForge repository architecture as implemented on this date  
 **Detection:** Node.js / TypeScript toolchain; modular, file-oriented orchestration system  

@@ -68,8 +68,9 @@ forge-launcher console [--repo <path>] [--port <n>] [--external-origin <https-or
 | `--external-origin <https-origin>` | *(none)* | HTTPS origin used by browsers through a trusted reverse proxy, such as Tailscale Serve. |
 | `--no-open` | `false` | Do not auto-open the browser. |
 
-Run it from anywhere (`npx forge-launcher@beta console …` before the npm package
-is published). It requires Node 18+ and, for authoring steps, the harness CLI the
+Run it from anywhere after installing the launcher from this repository's
+[source](../README.md#option-2-install-the-npm-package-from-source). It requires
+Node 18+ and, for existing CLI authoring steps, the harness CLI the
 project was created with (`opencode` or `copilot`) - see
 [Prerequisites](forge-launcher.md#prerequisites).
 

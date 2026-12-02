@@ -52,7 +52,9 @@ confirmed Stop behavior. It does not regenerate screenshots. It requires
 Chrome (`google-chrome` on `PATH` or `CHROME_PATH`); `ffmpeg` is only needed for
 capture generation.
 
-The completed Linux Node 22.22.2 baseline is engine 138/138 (including the
+The following baseline and CI run are inherited from classic MyForge; they are
+not evidence of a CI run in this separate SDK repository. The completed Linux
+Node 22.22.2 baseline is engine 138/138 (including the
 latest process-cleanup and replay-cancellation regressions), launcher 110/110,
 and execution adapter 22/22 after `npm ci`; earlier 130/130 and targeted
 baselines remain historical. A repository workflow now configures a Node 22
@@ -102,8 +104,8 @@ Use this flow when you want to verify the whole experience end to end.
 ### Step 1: Install the launcher from source
 
 ```bash
-git clone https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge.git
-cd mcfuzzy-agent-forge/scripts/forge-launcher
+git clone https://github.com/McFuzzySquirrel/myforge-sdk.git
+cd myforge-sdk/scripts/forge-launcher
 npm install                               # install package deps from the fresh clone
 npm pack
 npm install -g ./forge-launcher-1.0.0-beta.6.tgz

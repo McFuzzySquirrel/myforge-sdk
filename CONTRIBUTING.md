@@ -1,11 +1,13 @@
 # Contributing
 
-Thanks for helping improve MyForge.
+Thanks for helping improve MyForge SDK, the separate experimental continuation
+of classic MyForge. See the [README](README.md) for the current proof and scope.
 
 ## Development setup
 
 1. Clone the repository.
-2. Install Node.js 18 or newer.
+2. Install Node.js 18 or newer for existing paths. SDK work requires
+   Node.js `^20.19.0 || >=22.12.0`.
 3. Install the launcher package dependencies:
 
 ```bash

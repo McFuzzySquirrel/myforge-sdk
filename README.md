@@ -1,5 +1,5 @@
 
-# MyForge
+# MyForge SDK
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Bash](https://img.shields.io/badge/Bash-4EAA25?logo=gnubash&logoColor=fff)
@@ -7,7 +7,25 @@
 
 > MyForge turns an idea into a reviewed PRD, a specialist agent team, and an autonomous build.
 
-**Latest: v3.131** — see [docs/updates.md](docs/updates.md) for release notes.
+**Latest: v3.132** — see [docs/updates.md](docs/updates.md) for change notes.
+
+MyForge SDK is a separate experimental continuation of
+[classic MyForge](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge),
+created to explore Copilot SDK-based authoring and execution. It starts from
+the classic codebase and retains its existing harnesses and defaults: the SDK
+interview and task adapter are **opt-in**, not a replacement for classic
+flows. The product and launcher still use the MyForge and `forge-launcher`
+names; this repository is not a separately published npm package.
+
+The proof has completed a live Console PRD interview and a small SDK-backed
+task through the workflow engine's output, validation, and audit gates in a
+disposable repository. This is an early proof, not a claim of full parity.
+The proposed [SDK conversion plan](docs/sdk-conversion-plan.md) sets out the
+remaining milestones and release gates.
+The interview asks for tool approval; the autonomous adapter automatically
+approves tool requests and is **not a security sandbox**. See the
+[Console interview](docs/forge-console.md#experimental-sdk-prd-interview)
+and [SDK prerequisites and limitations](docs/workflow-engine.md#experimental-copilot-sdk).
 
 MyForge is a PRD-first workflow for turning product requirements into working software. It combines structured planning, agent-based implementation, and execution orchestration in one path so a project can move from concept to build without losing the review checkpoints that matter.
 
@@ -47,12 +65,14 @@ screenshot walkthrough, including current responsive captures.
 - Node.js 18+
 - Git
 - A compatible agent harness such as GitHub Copilot, Claude Code, or opencode
+- For the opt-in SDK paths: Node.js `^20.19.0 || >=22.12.0`, a supported
+  runtime platform, Copilot authentication, and network access
 
 ### Option 1: Run from a clone
 
 ```bash
-git clone https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge.git
-cd mcfuzzy-agent-forge
+git clone https://github.com/McFuzzySquirrel/myforge-sdk.git
+cd myforge-sdk
 cd scripts/forge-launcher
 npm install
 npm run build
@@ -65,12 +85,12 @@ use `node dist/cli.js` from `scripts/forge-launcher`.
 
 ### Option 2: Install the npm package from source
 
-The npm package is not published yet, but the current pre-release is
-`forge-launcher@1.0.0-beta.6`. You can install it locally from this repository:
+This repository does not publish a separate npm package. Its inherited package
+is `forge-launcher@1.0.0-beta.6`; install it locally from this repository:
 
 ```bash
-git clone https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge.git
-cd mcfuzzy-agent-forge/scripts/forge-launcher
+git clone https://github.com/McFuzzySquirrel/myforge-sdk.git
+cd myforge-sdk/scripts/forge-launcher
 npm install
 npm pack
 npm install -g ./forge-launcher-1.0.0-beta.6.tgz

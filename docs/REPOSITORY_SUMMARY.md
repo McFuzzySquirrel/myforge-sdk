@@ -1,5 +1,8 @@
 # Repository Analysis: mcfuzzy-agent-forge (MyForge)
 
+> Historical analysis of classic MyForge, preserved as background for this
+> separate SDK experiment. It does not describe subsequent SDK work.
+
 Scope: full history on `main` (2026-03-13 → 2026-10-02, 203 days), 421 commits in
 scope. Author dates throughout. Companion narrative: `docs/THE_STORY_OF_THIS_REPO.md`.
 

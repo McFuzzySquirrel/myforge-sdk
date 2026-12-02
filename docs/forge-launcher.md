@@ -96,43 +96,42 @@ manual opening. Headless and CI workflows do not require it.
 
 ### npm package (recommended, cross-platform)
 
-> The npm package is a **pre-release** (`forge-launcher@beta`, v1.0.0-beta.6).
-> Until it is published, install it locally from the clone (see the README
-> "Try the npm launcher locally" section) or use the legacy wrappers below.
+> This repository does not publish a separate npm package. Install the local
+> package from the clone using the [source installation instructions](../README.md#option-2-install-the-npm-package-from-source),
+> or use the legacy wrappers below. The commands below assume the local package
+> is installed globally.
 
 ```bash
-npx forge-launcher@beta [--non-interactive] [--headless] [--draft] [--dry-run] [--debug]
+forge-launcher [--non-interactive] [--headless] [--draft] [--dry-run] [--debug]
                               [--runner <copilot|opencode|claude|inherit>]
-npx forge-launcher@beta bootstrap [TARGET_DIR] [--harness agents|github|claude|opencode] [--force]
-npx forge-launcher@beta bootstrap [TARGET_DIR] ... [--init-git]
+forge-launcher bootstrap [TARGET_DIR] [--harness agents|github|claude|opencode] [--force]
+forge-launcher bootstrap [TARGET_DIR] ... [--init-git]
                               [--runner <copilot|opencode|claude|inherit>]
-npx forge-launcher@beta engine-run [--repo <path>] [--harness <h>] [--concurrency <n>]
+forge-launcher engine-run [--repo <path>] [--harness <h>] [--concurrency <n>]
                               [--task-timeout-ms <ms>] [--yes] [--dry-run]
                               [--session-scope <task|phase>]
                                [--allow-noop] [--run-validation]
                               [--log-harness-activity|--no-log-harness-activity]
                               [--auto-commit|--no-auto-commit] [--commit-message-template <tmpl>]
-npx forge-launcher@beta resume [--repo <path>] [--non-interactive] [--dry-run]
-npx forge-launcher@beta console [--repo <path>] [--port <n>] [--external-origin <https-origin>] [--no-open]
-npx forge-launcher@beta draft-prd --repo <path> [model flags]
-npx forge-launcher@beta draft-existing-prd --repo <path> [model flags]
-npx forge-launcher@beta draft-team --repo <path> [model flags]
-npx forge-launcher@beta feature-prd --repo <path> --prompt "Describe the feature"
-npx forge-launcher@beta feature-increment --repo <path> --prompt "Describe the increment"
-npx forge-launcher@beta feature-increment-continue --repo <path>
-npx forge-launcher@beta compile-manifest --repo <path>
-npx forge-launcher@beta retire [--repo <path>] [--apply] [--archive] [--keep <glob>]...
+forge-launcher resume [--repo <path>] [--non-interactive] [--dry-run]
+forge-launcher console [--repo <path>] [--port <n>] [--external-origin <https-origin>] [--no-open]
+forge-launcher draft-prd --repo <path> [model flags]
+forge-launcher draft-existing-prd --repo <path> [model flags]
+forge-launcher draft-team --repo <path> [model flags]
+forge-launcher feature-prd --repo <path> --prompt "Describe the feature"
+forge-launcher feature-increment --repo <path> --prompt "Describe the increment"
+forge-launcher feature-increment-continue --repo <path>
+forge-launcher compile-manifest --repo <path>
+forge-launcher retire [--repo <path>] [--apply] [--archive] [--keep <glob>]...
                               [--allow-dirty] [--commit] [--run-checks]
-npx forge-launcher@beta draft-skills [--repo <path>] [--prd-model <id|inherit>]
+forge-launcher draft-skills [--repo <path>] [--prd-model <id|inherit>]
                               [--team-model <id|inherit>] [--skills-model <id|inherit>]
-npx forge-launcher@beta authoring-config [--repo <path>] [--prd-model <id|inherit>]
+forge-launcher authoring-config [--repo <path>] [--prd-model <id|inherit>]
                               [--team-model <id|inherit>] [--skills-model <id|inherit>]
                               [--runner <copilot|opencode|claude|inherit>]
-npx forge-launcher@beta authoring-models --repo <path>
+forge-launcher authoring-models --repo <path>
                               --runner <copilot|opencode|claude> [--refresh]
 ```
-
-When installed globally (`npm install -g forge-launcher@beta`), drop the `npx`.
 
 `bootstrap` takes these options:
 
@@ -945,7 +944,7 @@ Compile the execution manifest now? [Y/n]: y
     2) Print the engine command to run later
     3) Skip - I will launch the CLI / build manually
 Select [1-3] [2]: 2
-    npx forge-launcher@beta engine-run --repo "/home/user/projects/my-cool-app" --harness opencode --yes
+    forge-launcher engine-run --repo "/home/user/projects/my-cool-app" --harness opencode --yes
 ```
 
 Choosing **1) Run the workflow-engine build now (detached)** starts the engine in the
@@ -1060,7 +1059,7 @@ reflect the running build (monitor + resume) rather than the manual
 
   3. Re-run or resume the engine later if needed:
 
-      npx forge-launcher@beta engine-run --repo "/home/user/projects/my-cool-app" --harness opencode --yes
+      forge-launcher engine-run --repo "/home/user/projects/my-cool-app" --harness opencode --yes
 ```
 
 ---

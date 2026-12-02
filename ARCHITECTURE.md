@@ -1,6 +1,8 @@
 # Architecture
 
-This document gives a high-level view of how MyForge is structured and how the main subsystems fit together.
+This document describes the inherited MyForge architecture in the separate
+MyForge SDK experiment. SDK paths are opt-in; the existing harnesses and
+defaults are unchanged. See the [README](README.md) for the repository's scope.
 
 For a detailed, codebase-grounded reference covering package boundaries, runtime data flow, implementation patterns, testing, and extension guidance, see [Project Architecture Blueprint](Project_Architecture_Blueprint.md).
 

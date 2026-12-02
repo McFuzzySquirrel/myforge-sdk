@@ -1,5 +1,8 @@
 # Plan: Consolidate Forge CLI Scripts into a Single `forge-launcher` npm Package
 
+> Historical plan inherited from classic MyForge, not the roadmap for the
+> separate MyForge SDK experiment. See [README.md](README.md) for current scope.
+
 **Branch:** `optimization/task-breakdown`
 **Status:** Complete
 **Decision:** [ADR-023: Forge Launcher as a Node npm Package](docs/adr/023-forge-launcher-npm-package.md)
