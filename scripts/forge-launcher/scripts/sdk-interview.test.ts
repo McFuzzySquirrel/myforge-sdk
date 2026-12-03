@@ -236,21 +236,34 @@ test("SDK interview handles a real runtime question and permission using a local
   });
   const answers = ["Track ideas", "y", "/exit"];
   const prompts: string[] = [];
+  const output: string[] = [];
+  const localModelClient = {
+    createSession: (config: CreateSessionOptions) => client.createSession({
+      ...config, model: "test", github: { capi: { enabled: false } },
+      inference: { defaultProvider: "local", providers: [{ name: "local", type: "openai", baseUrl: `http://127.0.0.1:${address.port}/v1`, apiKey: "fixture" }] },
+    }),
+    resumeSession: (sessionId: string, config: ResumeSessionOptions) => client.resumeSession(sessionId, {
+      ...config, model: "test", github: { capi: { enabled: false } },
+      inference: { defaultProvider: "local", providers: [{ name: "local", type: "openai", baseUrl: `http://127.0.0.1:${address.port}/v1`, apiKey: "fixture" }] },
+    }),
+  };
   try {
     await client.start();
-    await runSdkPrdInterview({
-      createSession: (config) => client.createSession({
-        ...config, model: "test", github: { capi: { enabled: false } },
-        inference: { defaultProvider: "local", providers: [{ name: "local", type: "openai", baseUrl: `http://127.0.0.1:${address.port}/v1`, apiKey: "fixture" }] },
-      }),
-    }, root, [], {
+    await runSdkPrdInterview(localModelClient, root, [], {
       ask: async (question) => { prompts.push(question); return answers.shift() ?? "/exit"; },
-      write: () => {},
+      write: (text) => output.push(text),
     });
     assert.equal(readFileSync(join(root, "brief.txt"), "utf8"), "Track ideas");
     assert.ok(prompts.some((prompt) => prompt.includes("What should the project do?")));
     assert.ok(prompts.some((prompt) => prompt.includes("Approve this request")));
-    assert.ok(requests >= 3);
+    const sessionId = output.join("").match(/SDK session ID: ([^\r\n]+)/)?.[1];
+    assert.ok(sessionId, "new SDK interviews expose a resumable session ID");
+    await runSdkResumeInterview(localModelClient, root, [], {
+      ask: async () => "/exit",
+      write: (text) => output.push(text),
+    }, sessionId);
+    assert.ok(output.some((text) => text.includes("Resuming an experimental Copilot SDK authoring session")));
+    assert.ok(requests >= 4, "resuming continues the conversation through the local model runtime");
   } finally {
     const errors = await client.stop();
     assert.deepEqual(errors, []);
