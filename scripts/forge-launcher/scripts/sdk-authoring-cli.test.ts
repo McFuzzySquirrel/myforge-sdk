@@ -26,7 +26,7 @@ import {
   runSdkSkillsAuthoring,
   runSdkTeamAuthoring,
   snapshotSdkIdeaAuthoring,
-  snapshotSdkPrdAuthoring,
+  snapshotSdkRequirementsAuthoring,
   snapshotSdkSkillAuthoring,
 } from "./console/sdk-authoring-cli.ts";
 
@@ -68,7 +68,7 @@ test("SDK PRD completion validates existing projects before recording readiness 
   }
   recordAuthoringStageSuccess(repo, "team", [], ".agents");
   recordAuthoringStageSuccess(repo, "skills", [], ".agents");
-  const snapshot = snapshotSdkPrdAuthoring(repo);
+  const snapshot = snapshotSdkRequirementsAuthoring(repo);
   fs.writeFileSync(path.join(repo, "docs", "PRD.md"), "# Reviewed project update\n");
   let validationCalls = 0;
 
@@ -98,7 +98,7 @@ test("SDK PRD completion rejects changes to protected existing-project state", a
   for (const file of ["docs/authoring-config.json", "docs/WORKFLOW-STATE.json"]) {
     const repo = makeRepo();
     t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
-    const snapshot = snapshotSdkPrdAuthoring(repo);
+    const snapshot = snapshotSdkRequirementsAuthoring(repo);
     fs.writeFileSync(path.join(repo, file), "{}\n");
     let validationCalled = false;
 
@@ -116,9 +116,10 @@ test("SDK feature completion refuses unchanged features without validating or re
   const repo = makeRepo();
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
   recordFeatureIncrementHandoff(repo);
+  const snapshot = snapshotSdkRequirementsAuthoring(repo);
   let validationCalled = false;
 
-  await assert.rejects(finalizeSdkFeaturePrdAuthoring(repo, async () => {
+  await assert.rejects(finalizeSdkFeaturePrdAuthoring(repo, snapshot, async () => {
     validationCalled = true;
     return [];
   }), /no feature-document changes/);
@@ -136,11 +137,12 @@ test("SDK feature completion validates changed features before recording PRD suc
   assert.equal(authoringStageIsCurrent(repo, "team", ".agents"), true);
   assert.equal(authoringStageIsCurrent(repo, "skills", ".agents"), true);
   recordFeatureIncrementHandoff(repo);
+  const snapshot = snapshotSdkRequirementsAuthoring(repo);
   const feature = path.join(repo, "docs", "features", "billing.md");
   fs.writeFileSync(feature, "# Billing\n");
   let validationCalled = false;
 
-  await finalizeSdkFeaturePrdAuthoring(repo, async () => {
+  await finalizeSdkFeaturePrdAuthoring(repo, snapshot, async () => {
     validationCalled = true;
     return ["docs/PRD.md", "docs/features/core.md", "docs/features/billing.md"];
   });
@@ -152,16 +154,53 @@ test("SDK feature completion validates changed features before recording PRD suc
   assert.equal(authoringStageIsCurrent(repo, "skills", ".agents"), false);
 });
 
+test("SDK feature completion rejects changes to protected existing-project state", async (t) => {
+  const repo = makeRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  recordFeatureIncrementHandoff(repo);
+  const snapshot = snapshotSdkRequirementsAuthoring(repo);
+  fs.writeFileSync(path.join(repo, "docs", "features", "billing.md"), "# Billing\n");
+  fs.writeFileSync(path.join(repo, "docs", "WORKFLOW-STATE.json"), '{"completedTaskIds":["task-1"]}\n');
+  let validationCalled = false;
+
+  await assert.rejects(finalizeSdkFeaturePrdAuthoring(repo, snapshot, async () => {
+    validationCalled = true;
+    return ["docs/PRD.md", "docs/features/core.md", "docs/features/billing.md"];
+  }), /modified project settings/);
+
+  assert.equal(validationCalled, false);
+  assert.equal(readAuthoringState(repo).stages.prd, undefined);
+});
+
+test("SDK feature completion preserves existing feature documents", async (t) => {
+  const repo = makeRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  recordFeatureIncrementHandoff(repo);
+  const snapshot = snapshotSdkRequirementsAuthoring(repo);
+  fs.writeFileSync(path.join(repo, "docs", "features", "core.md"), "# Rewritten core\n");
+  fs.writeFileSync(path.join(repo, "docs", "features", "billing.md"), "# Billing\n");
+  let validationCalled = false;
+
+  await assert.rejects(finalizeSdkFeaturePrdAuthoring(repo, snapshot, async () => {
+    validationCalled = true;
+    return ["docs/PRD.md", "docs/features/core.md", "docs/features/billing.md"];
+  }), /modified an existing feature document/);
+
+  assert.equal(validationCalled, false);
+  assert.equal(readAuthoringState(repo).stages.prd, undefined);
+});
+
 test("SDK feature validation failure cannot record success or preserve downstream readiness", async (t) => {
   const repo = makeRepo();
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
   recordAuthoringStageSuccess(repo, "team", [], ".agents");
   recordAuthoringStageSuccess(repo, "skills", [], ".agents");
   recordFeatureIncrementHandoff(repo);
+  const snapshot = snapshotSdkRequirementsAuthoring(repo);
   fs.writeFileSync(path.join(repo, "docs", "features", "billing.md"), "# Billing\n");
 
   await assert.rejects(
-    finalizeSdkFeaturePrdAuthoring(repo, async () => {
+    finalizeSdkFeaturePrdAuthoring(repo, snapshot, async () => {
       throw new Error("canonical validation failed");
     }),
     /canonical validation failed/,

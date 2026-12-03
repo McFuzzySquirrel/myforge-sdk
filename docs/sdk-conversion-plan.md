@@ -1,8 +1,8 @@
 # MyForge SDK conversion plan
 
-**Status:** Phases 0–1 are complete; Phase 2 is in progress. Deliberate SDK
-runner selection is implemented, while the approved authoring journeys remain
-incomplete.
+**Status:** Phases 0–2 are complete. SDK authoring remains opt-in, with
+unsupported choices explicit; broader engine parity and live acceptance are
+tracked in Phases 3–4.
 
 ## Goal and boundaries
 
@@ -52,9 +52,11 @@ unverified until clean-install/runtime evidence is available.
   authoring runner. Idea, PRD, feature-PRD, team, and project-skill interviews
   are available through the supported CLI/Console routes. Feature-increment
   continuation validates its PRD/team prerequisites, runs team and skills
-  authoring, and compiles the manifest through the Console Terminal; broader
-  existing-project compatibility and parity evidence remain open. Unsupported
-  SDK journeys do not fall back to a classic runner.
+  authoring, and compiles the manifest through the Console Terminal. PRD and
+  feature-PRD authoring protect existing project state and validate canonical
+  outputs. The full launcher suite passes; live authenticated authoring and
+  platform acceptance remain Phase 4 work. Unsupported SDK journeys do not
+  fall back to a classic runner.
 
 ## Reviewed decisions and release guardrails
 
@@ -134,7 +136,7 @@ conditional follow-up within the Phase 5 plan.
 |---|---|
 | 0 — Requirements and parity | Complete — reviewed requirements and canonical validation recorded. |
 | 1 — Runtime boundary | Complete — focused lifecycle, permission, and runtime checks passed. |
-| 2 — Authoring parity | In progress — selection and several opt-in authoring slices are implemented; broader existing-project compatibility, session lifecycle evidence, and parity remain open. |
+| 2 — Authoring parity | Complete — supported opt-in journeys, existing-project safeguards, session boundaries, and regressions verified by the full launcher suite. |
 | 3 — Engine parity | Not started beyond the existing proof. |
 | 4 — Acceptance | Broader release evidence is not run. |
 | 5 — Release and cutover | Not started; no cutover decision recorded. |

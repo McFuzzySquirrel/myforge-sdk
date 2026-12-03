@@ -119,7 +119,7 @@ export function runSdkFeaturePrdInterview(
 ): Promise<void> {
   return runSdkInterview(client, repoRoot, directories, io, {
     opening: "Experimental Copilot SDK feature interview using the SDK default model.",
-    prompt: `Use the forge-build-feature-prd skill. I want to add ${featurePrompt} to this project. Analyze the existing PRD, features, codebase and team, interview me for any gaps, then author the new canonical feature under docs/features/ and register it in the PRD feature table. Run validate-prd and commit only if I approve. Do not generate agents or skills, compile a manifest, or start the engine.`,
+    prompt: `Use the forge-build-feature-prd skill. I want to add ${featurePrompt} to this project. Analyze the existing PRD, features, codebase and team, interview me for any gaps, then author the new canonical feature under docs/features/ and register it in the PRD feature table. Run validate-prd and commit only if I approve. Do not modify saved runner settings, existing Idea/source files, agent/skill content, or execution state. Do not generate agents or skills, compile a manifest, or start the engine.`,
   });
 }
 
@@ -133,7 +133,7 @@ export function runSdkResumeInterview(
   const id = sessionId.trim();
   if (!id) throw new Error("SDK resume requires a session ID.");
   return runSdkInterview(client, repoRoot, directories, io, {
-    opening: "Resuming an experimental Copilot SDK authoring session using the SDK default model.",
+    opening: "Resuming an experimental Copilot SDK authoring conversation using the SDK default model. Resume does not validate artifacts or mark a stage complete; review changed files and run the relevant authoring validation before relying on them.",
     prompt: "",
   }, id);
 }

@@ -118,7 +118,7 @@ function protectedTeamInputs(): string[] {
   ];
 }
 
-function protectedPrdInputs(): string[] {
+function protectedRequirementsInputs(): string[] {
   return [
     "IDEA.md",
     "docs/IDEA.md",
@@ -143,12 +143,28 @@ export interface SdkIdeaAuthoringSnapshot {
   ideaFingerprint: string;
 }
 
-export interface SdkPrdAuthoringSnapshot {
+export interface SdkRequirementsAuthoringSnapshot {
   protectedFingerprint: string;
+  existingFeatureFingerprints: Record<string, string>;
 }
 
-export function snapshotSdkPrdAuthoring(repoRoot: string): SdkPrdAuthoringSnapshot {
-  return { protectedFingerprint: fingerprintFiles(repoRoot, protectedPrdInputs()) };
+function featureDocumentPaths(repoRoot: string): string[] {
+  const directory = join(repoRoot, "docs", "features");
+  if (!existsSync(directory) || !lstatSync(directory).isDirectory()) return [];
+  return readdirSync(directory)
+    .filter((name) => name.endsWith(".md"))
+    .map((name) => join("docs", "features", name))
+    .filter((file) => lstatSync(join(repoRoot, file)).isFile())
+    .sort();
+}
+
+export function snapshotSdkRequirementsAuthoring(repoRoot: string): SdkRequirementsAuthoringSnapshot {
+  return {
+    protectedFingerprint: fingerprintFiles(repoRoot, protectedRequirementsInputs()),
+    existingFeatureFingerprints: Object.fromEntries(
+      featureDocumentPaths(repoRoot).map((file) => [file, fingerprintFiles(repoRoot, [file])]),
+    ),
+  };
 }
 
 export function snapshotSdkIdeaAuthoring(repoRoot: string): SdkIdeaAuthoringSnapshot {
@@ -274,8 +290,21 @@ export async function finalizeSdkTeamAuthoring(
 
 export async function finalizeSdkFeaturePrdAuthoring(
   repoRoot: string,
+  snapshot: SdkRequirementsAuthoringSnapshot,
   validate: typeof validateAuthoredPrd = validateAuthoredPrd,
 ): Promise<void> {
+  if (fingerprintFiles(repoRoot, protectedRequirementsInputs()) !== snapshot.protectedFingerprint) {
+    throw new Error("SDK requirements authoring modified project settings, existing Idea/source files, agent/skill content, or execution state.");
+  }
+  const existingFeatures = new Set(Object.keys(snapshot.existingFeatureFingerprints));
+  for (const [file, fingerprint] of Object.entries(snapshot.existingFeatureFingerprints)) {
+    if (fingerprintFiles(repoRoot, [file]) !== fingerprint) {
+      throw new Error(`SDK feature authoring modified an existing feature document: ${file}`);
+    }
+  }
+  if (!featureDocumentPaths(repoRoot).some((file) => !existingFeatures.has(file))) {
+    throw new Error("The feature interview made no feature-document changes; feature-increment continuation is unavailable.");
+  }
   if (!featureIncrementHandoffHasChange(repoRoot)) {
     throw new Error("The feature interview made no feature-document changes; feature-increment continuation is unavailable.");
   }
@@ -285,7 +314,7 @@ export async function finalizeSdkFeaturePrdAuthoring(
 
 export async function runSdkPrdAuthoring(repoRoot = process.cwd()): Promise<void> {
   await runSdkInteractiveAuthoring(repoRoot, "forge-build-prd", async (client, directories, io) => {
-    const snapshot = snapshotSdkPrdAuthoring(repoRoot);
+    const snapshot = snapshotSdkRequirementsAuthoring(repoRoot);
     await runSdkPrdInterview(client, repoRoot, directories, io);
     await finalizeSdkPrdAuthoring(repoRoot, snapshot);
   });
@@ -293,11 +322,11 @@ export async function runSdkPrdAuthoring(repoRoot = process.cwd()): Promise<void
 
 export async function finalizeSdkPrdAuthoring(
   repoRoot: string,
-  snapshot: SdkPrdAuthoringSnapshot,
+  snapshot: SdkRequirementsAuthoringSnapshot,
   validate: typeof validateAuthoredPrd = validateAuthoredPrd,
 ): Promise<void> {
-  if (fingerprintFiles(repoRoot, protectedPrdInputs()) !== snapshot.protectedFingerprint) {
-    throw new Error("SDK PRD authoring modified project settings, existing Idea/source files, agent/skill content, or execution state.");
+  if (fingerprintFiles(repoRoot, protectedRequirementsInputs()) !== snapshot.protectedFingerprint) {
+    throw new Error("SDK requirements authoring modified project settings, existing Idea/source files, agent/skill content, or execution state.");
   }
   const outputs = await validate(repoRoot);
   recordValidatedPrd(repoRoot, outputs);
@@ -332,8 +361,9 @@ export async function runSdkFeaturePrdAuthoring(featurePrompt: string, repoRoot 
   if (!featurePrompt.trim()) throw new Error("Feature prompt is required.");
   await runSdkInteractiveAuthoring(repoRoot, "forge-build-feature-prd", async (client, directories, io) => {
     recordFeatureIncrementHandoff(repoRoot);
+    const snapshot = snapshotSdkRequirementsAuthoring(repoRoot);
     await runSdkFeaturePrdInterview(client, repoRoot, directories, io, featurePrompt);
-    await finalizeSdkFeaturePrdAuthoring(repoRoot);
+    await finalizeSdkFeaturePrdAuthoring(repoRoot, snapshot);
   });
 }
 

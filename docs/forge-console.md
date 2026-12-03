@@ -85,8 +85,11 @@ or run `forge-launcher sdk-prd [--repo <path>]`. To add a feature, select
 **Interactive authoring** then **Author a feature** in Terminal, or run
 `forge-launcher sdk-feature-prd --prompt "Describe the feature" [--repo <path>]`.
 Feature authoring records the existing feature set before the interview, then
-requires a changed feature document and canonical PRD validation. With the
-Copilot SDK runner selected in Settings, choose **Generate agent team** or
+requires a changed feature document and canonical PRD validation. SDK PRD and
+feature interviews also reject completion if saved settings, source Idea files,
+existing feature documents, team/skill content, or execution state changed
+during the session. With the Copilot SDK runner selected in Settings, choose
+**Generate agent team** or
 **Generate project skills** in Terminal for the interactive team and skill
 journeys; the corresponding `forge-launcher sdk-team` and `forge-launcher
 sdk-skills` commands remain available. These sessions retain their validation
@@ -104,7 +107,9 @@ sessions use the SDK default model.
 SDK interviews print a session ID; resume one from a shell with
 `forge-launcher sdk-resume --session-id <id> [--repo <path>]`. Pending tool
 work is treated as interrupted rather than replayed; review the transcript and
-approve any new requests interactively.
+approve any new requests interactively. Resume continues the conversation only:
+it does not validate artifacts or mark an authoring stage complete. Review
+changed files and run the relevant validation before relying on them.
 The SDK needs Node.js `^20.19.0 ||
 >=22.12.0`, a supported runtime platform, Copilot authentication and network
 access. It is not a sandbox; see [SDK limitations](workflow-engine.md#experimental-copilot-sdk).

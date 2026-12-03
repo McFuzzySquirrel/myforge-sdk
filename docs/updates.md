@@ -4,6 +4,17 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.143
+
+### Complete the SDK authoring safeguards
+
+- Protect existing settings, source documents, teams, skills, execution state,
+  and existing feature documents during SDK PRD/feature-PRD authoring.
+- Clarify that `sdk-resume` resumes the conversation only; it does not validate
+  artifacts or mark an authoring stage complete.
+
+---
+
 ## December 2026 - v3.142
 
 ### Protect existing project state during SDK PRD authoring

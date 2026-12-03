@@ -1,8 +1,9 @@
 # Phase 2 — Bring authoring workflows to parity
 
 - **Main plan:** [MyForge SDK conversion plan](../sdk-conversion-plan.md)
-- **Status:** In progress; deliberate runner selection, SDK Idea exploration,
-  and explicit unsupported outcomes are implemented. Broader parity remains open.
+- **Status:** Complete for the Phase 2 contract. Supported authoring routes,
+  state protections, lifecycle behavior, and classic regressions pass the full
+  launcher suite; live authenticated acceptance remains Phase 4 work.
 - **Dependency:** Phase 1 exit gate.
 
 ## Purpose and traceability
@@ -42,16 +43,16 @@ as settled architecture.
   the parity matrix; do not make SDK selection a default.
 - [x] **P2-02** Preserve existing project/system/environment/invocation runner and model
   precedence and avoid rewriting existing config.
-- [ ] **P2-03** Implement reviewed project/feature authoring, supported existing-repo
+- [x] **P2-03** Implement reviewed project/feature authoring, supported existing-repo
   authoring, team and project-skill generation, and feature-increment
   continuation only where Phase 0 included them.
-- [ ] **P2-04** Retain interactive requirements authoring, canonical validation,
+- [x] **P2-04** Retain interactive requirements authoring, canonical validation,
   ownership rules, review handoffs, and existing state invalidation behavior.
-- [ ] **P2-05** Handle streaming, user questions, permission rejection, malformed
+- [x] **P2-05** Handle streaming, user questions, permission rejection, malformed
   output, disconnect, and resume only where supported by the pinned SDK.
 - [x] **P2-06** Make unsupported journeys and model choices actionable; do not silently
   fall back to another runner or the SDK default model.
-- [ ] **P2-07** Add focused CLI/Console tests and regressions for unchanged classic
+- [x] **P2-07** Add focused CLI/Console tests and regressions for unchanged classic
   runners and saved configuration.
 
 ## Acceptance criteria and exit gate
@@ -101,10 +102,10 @@ live credentials for routine unit tests.
 
 | Checklist item | Outcome | Evidence | Limitation / open issue |
 |---|---|---|---|
-| P2-01 | Complete — selection boundary | `authoring-config.ts`, `console/dashboard/runners.ts`, `cli.ts` (`sdk-idea` and `sdk-prd`), `console/server.ts` (`resolveTerminalCommand`), selection tests in `authoring.test.ts`, `console-authoring.test.ts`, and `dashboard-state.test.ts` | SDK Idea, PRD, feature-PRD, team, and project-skill interviews are selectable through the supported CLI/Console routes; broader SDK authoring journeys remain open. |
-| P2-02 | Complete — selection boundary | Runner precedence and saved configuration regressions in `authoring.test.ts`; global setting round-trip and precedence in `settings.test.ts`; Console config API regression in `console-authoring.test.ts` | Existing classic values remain valid; broader journey-level state parity remains open. |
-| P2-03 | In progress — idea, feature-PRD, team, project-skill, and feature-increment slices | `sdk-idea` CLI and Console Terminal route to `forge-grill-idea`; idea completion requires a changed `docs/IDEA.md` and identical root compatibility copy. `sdk-feature-prd`, `sdk-team`, and `sdk-skills` provide the other authoring stages; continuation validates the changed feature, runs team and skills authoring, then compiles the manifest. | Broader existing-repository authoring and live SDK interview evidence remain open. |
-| P2-04 | In progress — canonical validation, Idea confirmation, and downstream invalidation | Idea interview instructs the skill to wait for explicit user confirmation before writing and validates that both Idea copies changed consistently. Existing-project PRD finalization rejects changes to saved runner config, source Idea, team/skills, or execution state before validation/recording, and makes team/skills stages stale after PRD changes. Feature authoring validates before recording success; continuation preserves its handoff on downstream failure and clears it only after successful manifest compilation. | Broader existing-project compatibility and end-to-end review-handoff evidence remain open; no live SDK authoring session was run. |
-| P2-05 | In progress — interactive session lifecycle | `sdk-interview.ts` resumes by explicit session ID with the pinned SDK API; it prints IDs for new sessions, refuses transcript repair, and leaves pending tool work interrupted. `sdk-interview.test.ts` exercises create/resume against a local model runtime and covers per-request approval/denial, user questions, multiple turns, streamed deltas, SDK errors, missing responses, and disconnect cleanup. | No live authenticated Copilot resume was run. Broader end-to-end interrupted authoring recovery remains open. |
-| P2-06 | Complete — selection boundary | Unsupported Console targets, configured SDK model overrides, SDK inventory, headless CLI generation, and retirement paths now fail explicitly; tested in `authoring.test.ts`, `console-authoring.test.ts`, and `retire.test.ts` (including rejection before retirement-skill installation) | Full parity journey support is still open under P2-03–P2-05. |
-| P2-07 | In progress | Launcher typecheck/build passed; six focused test files cover CLI help, Console routing, Idea artifact completion, SDK interview prompting, and local create/resume runtime. README/changelog version sync and `git diff --check` passed. | Phase 2 remains open for broader journey-state, existing-project compatibility, end-to-end interruption/recovery, and live SDK interview evidence. |
+| P2-01 | Complete — selection boundary | `authoring-config.ts`, `console/dashboard/runners.ts`, `cli.ts` (`sdk-idea` and `sdk-prd`), `console/server.ts` (`resolveTerminalCommand`), and selection tests in `authoring.test.ts`, `console-authoring.test.ts`, and `dashboard-state.test.ts` | All approved Idea, PRD, feature-PRD, team, and project-skill journeys have explicit CLI/Console routes. |
+| P2-02 | Complete — selection and saved configuration | Runner precedence and saved configuration regressions in `authoring.test.ts`; global setting round-trip and precedence in `settings.test.ts`; Console config API regression in `console-authoring.test.ts` | Classic runner choices and saved settings remain unchanged by default. |
+| P2-03 | Complete — reviewed authoring journeys | `sdk-idea`, `sdk-prd`, `sdk-feature-prd`, `sdk-team`, `sdk-skills`, and `sdk-feature-increment-continue` routes and finalizers; the feature-increment handoff validates requirements, runs team/skills, and compiles the manifest. | Live authenticated quality and representative live existing-project acceptance remain Phase 4 work. |
+| P2-04 | Complete — validation, ownership, review handoffs, and invalidation | Idea requires explicit confirmation and matching copies; PRD/feature-PRD validate before recording success and reject changes to protected settings, source Idea, existing features, team/skills, or execution state; team/skills protect inputs and owned outputs; feature changes stale downstream stages; continuation preserves its handoff on failure. | Resume does not finalize an interrupted stage; it explicitly requires subsequent review and validation. |
+| P2-05 | Complete — supported SDK session lifecycle | `sdk-interview.test.ts` covers streaming, questions, permission approval/rejection, SDK errors, missing responses, disconnect cleanup, and local-runtime create/resume. Resume refuses transcript repair and pending-work replay. | Resume is conversation-only and does not validate artifacts or mark a stage complete. Live authenticated resume is Phase 4 acceptance. |
+| P2-06 | Complete — explicit unsupported outcomes | Unsupported Console targets, configured SDK model overrides, SDK inventory, headless CLI generation, and retirement paths fail explicitly; covered by `authoring.test.ts`, `console-authoring.test.ts`, and `retire.test.ts`. | No silent fallback to a classic runner or SDK default model. |
+| P2-07 | Complete — regression and package checks | Full launcher verification: `npm run typecheck`, `npm test` (394 tests: 393 passed, 1 skipped, 0 failed), `npm run build`, and `git diff --check`; tests include classic runner and saved-configuration regressions. | The one skipped test is reported by the suite; no live authenticated session was run. |

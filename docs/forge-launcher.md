@@ -296,20 +296,23 @@ generated packages, records stage state, and refuses changes to protected
 inputs, unrelated packages, or compiler/engine-owned artifacts. Team and
 skills authoring are also available as Console Terminal targets when the
 Copilot SDK runner is selected; other runner selections fail explicitly.
-SDK PRD authoring rejects completion if saved runner settings, the existing
-Idea/source files, agent/skill content, or execution state changed during the
-interview; canonical PRD validation still runs before readiness is recorded.
+SDK PRD and feature-PRD authoring reject completion if saved runner settings,
+the existing Idea/source files, agent/skill content, or execution state changed
+during the interview; canonical PRD validation still runs before readiness is
+recorded.
 SDK feature-increment continuation is available through the Console Overview
 or `forge-launcher sdk-feature-increment-continue`; it requires an existing
 PRD and generated team, validates the feature, runs team and skills interviews,
 and compiles the manifest without starting the engine. Review the manifest and
 changed tasks before execution. SDK interviews print a session ID that can be
 resumed with `forge-launcher sdk-resume --session-id <id> [--repo <path>]`.
-Resume does not replay pending tool work or repair a damaged transcript; those
-outcomes must be reviewed before continuing. The SDK does not expose a verified
-authoring-model inventory; configured PRD, team, or skills model overrides
-therefore fail explicitly instead of being ignored, and an unconfigured
-session uses the SDK default model. Other unsupported authoring journeys never
+Resume does not replay pending tool work or repair a damaged transcript. It
+resumes the conversation only: it does not validate artifacts or mark the
+authoring stage complete. Review changed files and run the relevant validation
+before relying on them. The SDK does not expose a verified authoring-model
+inventory; configured PRD, team, or skills model overrides therefore fail
+explicitly instead of being ignored, and an unconfigured session uses the SDK
+default model. Other unsupported authoring journeys never
 fall back to a classic runner. `authoring-models` remains a classic-runner
 inventory command.
 

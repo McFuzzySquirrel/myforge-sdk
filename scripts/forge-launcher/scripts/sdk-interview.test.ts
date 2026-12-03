@@ -146,6 +146,7 @@ test("SDK interview resumes explicitly without replaying pending work", async ()
   assert.equal(resumeConfig?.continuePendingWork, false);
   assert.match(prompts[0]!, /Continue this interrupted authoring session/);
   assert.ok(output.some((text) => text.includes("SDK session ID: session-456")));
+  assert.ok(output.some((text) => text.includes("does not validate artifacts or mark a stage complete")));
   assert.equal(disconnected, true);
 });
 
@@ -192,6 +193,7 @@ test("SDK feature interview uses the requested feature journey and disconnects o
   assert.match(prompt, /forge-build-feature-prd/);
   assert.match(prompt, /add billing support/);
   assert.match(prompt, /docs\/features/);
+  assert.match(prompt, /Do not modify saved runner settings, existing Idea\/source files, agent\/skill content, or execution state/);
   assert.ok(output.some((text) => text.includes("feature interview")));
   assert.equal(disconnected, true);
 });
@@ -292,7 +294,7 @@ test("SDK interview handles a real runtime question and permission using a local
       ask: async () => "/exit",
       write: (text) => output.push(text),
     }, sessionId);
-    assert.ok(output.some((text) => text.includes("Resuming an experimental Copilot SDK authoring session")));
+    assert.ok(output.some((text) => text.includes("Resuming an experimental Copilot SDK authoring conversation")));
     assert.ok(requests >= 4, "resuming continues the conversation through the local model runtime");
   } finally {
     const errors = await client.stop();
