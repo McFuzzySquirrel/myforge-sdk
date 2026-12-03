@@ -1,7 +1,7 @@
 # SDK Release Evidence
 
-**Status:** Not run. This file is a release-evidence template, not evidence of
-parity, platform support, or production readiness.
+**Status:** Partial local evidence only. This file does not establish parity,
+platform support, or production readiness.
 
 Complete this report only during the opt-in acceptance tasks in
 [SDK Acceptance and Release](features/sdk-acceptance-release.md). Use a
@@ -12,17 +12,18 @@ project content.
 
 | Item | Recorded value |
 |------|----------------|
-| Repository / disposable-project identifier | Not run |
-| MyForge revision | Not run |
-| Node.js version | Not run |
-| OS and architecture | Not run |
-| Copilot SDK and bundled runtime versions | Not run |
-| Authentication method (no secret values) | Not run |
+| Repository / disposable-project identifier | Disposable archive of `myforge-sdk` |
+| MyForge revision | `59020fc` |
+| Node.js version | `v26.13.0` |
+| OS and architecture | Linux aarch64 (arm64) |
+| Copilot SDK and bundled runtime versions | `@microsoft/copilot-sdk` 2.0.5; bundled runtime version not separately recorded |
+| Authentication method (no secret values) | None; local synthetic provider with logged-in-user authentication disabled |
 
 ## Scenario Results
 
 | Scenario | Command / procedure | Result | Evidence or limitation |
 |----------|---------------------|--------|------------------------|
+| Clean-install local SDK runtime (Linux arm64) | `npm ci` in launcher, execution-adapter, and workflow-engine packages; run the local synthetic SDK test from the workflow-engine package | Passed | Offline synthetic endpoint; no authenticated service or live model. |
 | Live SDK project interview and human review | Not run | Not run | Not run |
 | Team and project-skill generation | Not run | Not run | Not run |
 | Manifest compilation and validated build | Not run | Not run | Not run |
@@ -38,13 +39,15 @@ project content.
 | Node.js | OS / architecture | Native runtime install | SDK execution | Supported claim |
 |---------|-------------------|------------------------|---------------|-----------------|
 | Not run | Linux x64 | Not run | Not run | None |
-| Not run | Linux arm64 | Not run | Not run | None |
+| v26.13.0 | Linux arm64 (aarch64) | All three package `npm ci` installs passed; the `koffi` install script was not approved or run | Local synthetic runtime passed; no live service | None — partial candidate evidence only |
 | Not run | Windows x64 | Not run | Not run | None |
 | Not run | macOS x64 | Not run | Not run | None |
 | Not run | macOS arm64 | Not run | Not run | None |
 
 ## Summary and Known Gaps
 
-Not run. Do not mark the release gate complete until each required scenario and
-the approved candidate platform matrix have recorded outcomes and a human reviewer
-has made an explicit release decision.
+Only Linux arm64 has partial offline clean-install/runtime evidence. Live
+scenarios and the remaining platform matrix are not run; do not make platform
+support claims. Do not mark the release gate complete until each required
+scenario and the approved candidate platform matrix have recorded outcomes and
+a human reviewer has made an explicit release decision.

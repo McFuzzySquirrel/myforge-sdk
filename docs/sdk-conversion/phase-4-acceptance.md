@@ -2,8 +2,9 @@
 
 - **Main plan:** [MyForge SDK conversion plan](../sdk-conversion-plan.md)
 - **Status:** In progress; reviewed scope, classic regressions, offline package
-  checks, and dependency advisory remediation are recorded. Live scenarios and
-  the platform matrix are not run.
+  checks, dependency advisory remediation, and partial Linux arm64 runtime
+  evidence are recorded. Live scenarios and the remaining platform matrix are
+  not run.
 - **Dependency:** Phase 3 exit gate.
 
 ## Purpose and traceability
@@ -45,7 +46,7 @@ the results.
   advisories.
 - [ ] **P4-08** Record commands, MyForge/SDK/runtime versions, OS/architecture, scenario
   outcomes, evidence links, and known gaps in `sdk-release-evidence.md`.
-- [ ] **P4-09** Inspect evidence for credentials and sensitive project content before
+- [x] **P4-09** Inspect evidence for credentials and sensitive project content before
   committing it.
 
 ## Acceptance criteria and exit gate
@@ -119,7 +120,7 @@ the release decision.
 | P4-03 | Not run | [Release evidence template](../sdk-release-evidence.md) | Incremental, failure/recovery, and human-review evidence absent. |
 | P4-04 | Not run | [Release evidence template](../sdk-release-evidence.md) | Reviewed compatibility/resume scenarios must preserve state; no automatic migration. |
 | P4-05 | Passed (local regression suites) | `npm test --prefix scripts/forge-launcher` (393 passed, 1 skipped) includes classic runner defaults in [`launcher.test.ts`](../../scripts/forge-launcher/scripts/launcher.test.ts#L238); `npm test --prefix templates/skills/forge-execution-adapter` passed (51 tests). | Local suites only; no live classic workflow was run. |
-| P4-06 | Not run | [Release evidence template](../sdk-release-evidence.md) | Candidate matrix selected; support remains unverified. |
+| P4-06 | Partial (Linux arm64, synthetic) | [Release evidence](../sdk-release-evidence.md#platform-matrix) records clean package installs and a local synthetic SDK runtime on Node.js v26.13.0/Linux arm64. | `koffi` install script was not approved or run; no live model or other platform tested; no support claim. |
 | P4-07 | Passed; advisories remediated | Launcher: typecheck, tests (393 passed, 1 skipped), and build passed; execution adapter: typecheck and tests passed (51 passed); workflow engine: typecheck and tests passed (331 passed, 7 skipped). Raised the launcher and engine `cross-spawn` floors to `^7.0.7` and launcher `ws` to `^8.22.3`; all three package audits now report zero vulnerabilities. | Live/platform acceptance remains unrun; package validation is local. |
-| P4-08 | Not run | [Release evidence template](../sdk-release-evidence.md) | Template environment/scenario fields remain not run. |
-| P4-09 | Not run | Not recorded | Inspect before evidence is committed. |
+| P4-08 | Partial | [Release evidence](../sdk-release-evidence.md) records the local environment, command, and synthetic runtime outcome. | Live scenario and remaining platform fields are still not run. |
+| P4-09 | Passed (local evidence) | Reviewed `sdk-release-evidence.md` and ran a targeted credential-pattern scan; hits were limited to explanatory documentation text. | No live or customer project evidence was collected. |
