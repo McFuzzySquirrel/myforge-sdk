@@ -453,6 +453,7 @@ function engineOptionsFor(
 
 test("SDK execution passes through the engine output and validation gates", async (t) => {
   const fixture = makeEngineFixture({
+    produces: "work.result",
     expectedOutputs: ["result.txt"],
     validationCommands: [`node -e "require('fs').accessSync('result.txt')"`],
     contract: { version: 1, kind: "implementation", requirements: ["Write the result"], acceptanceCriteria: ["Result exists"], constraints: [], references: ["docs/PRD.md"] },
@@ -488,10 +489,18 @@ test("SDK execution passes through the engine output and validation gates", asyn
   assert.equal(state.phases?.["1"]?.status, "complete");
   assert.deepEqual(state.blockers, []);
   assert.equal(readFileSync(join(fixture.root, "result.txt"), "utf8"), "verified");
+  assert.equal(state.tasks["1.1"]?.usage?.source, "unavailable");
+  const artifactId = state.tasks["1.1"]?.artifactId;
+  assert.ok(artifactId);
+  const artifact = new ArtifactStore({ artifactsPath: join(fixture.root, "docs", "artifacts") }).read(artifactId);
+  assert.equal(artifact?.status, "complete");
+  assert.equal(artifact?.summary, "Wrote result");
+  assert.deepEqual(artifact?.filesChanged, ["result.txt"]);
   const audit = readFileSync(join(fixture.root, "docs", "EXECUTION-AUDIT.jsonl"), "utf8");
   assert.match(audit, /task\.complete/);
   assert.match(audit, /phase\.complete/);
   assert.match(audit, /run\.complete/);
+  assert.match(audit, /artifact\.created/);
 });
 
 test("manual SDK selection expands dependencies and waits for strict gates and human review", async (t) => {
@@ -662,9 +671,62 @@ test("SDK success-shaped output cannot bypass structured task and strict phase g
   assert.notEqual(failed.phases?.["1"]?.status, "complete");
   assert.equal(failed.tasks["2.1"]?.status, "pending");
   assert.notEqual(failed.phases?.["2"]?.status, "complete");
+  const attempt = failed.tasks["1.1"]!.attemptHistory![0]!;
+  const evidence = JSON.parse(readFileSync(join(fixture.root, attempt.resultPath), "utf8")) as {
+    outcome: string;
+    result: { success: boolean };
+    gates: Array<{ gate: string; status: string }>;
+  };
+  assert.equal(evidence.outcome, "failed");
+  assert.equal(evidence.result.success, true);
+  assert.equal(evidence.gates.find((gate) => gate.gate === "handoff")?.status, "failed");
   const audit = readFileSync(join(fixture.root, "docs", "EXECUTION-AUDIT.jsonl"), "utf8");
+  assert.match(audit, /"action":"task\.failed"/);
+  assert.match(audit, /"action":"run\.failed"/);
   assert.doesNotMatch(audit, /"action":"run\.complete"/);
   assert.doesNotMatch(audit, /"action":"phase\.complete","runId":"[^"]+","phaseId":"2"/);
+});
+
+test("SDK-reported tool denial is persisted and audited as failure", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async () => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => ({
+        sessionId: "sdk-denied-session",
+        on: (event: string, handler: (event: { data: { message: string } }) => void) => {
+          if (event === "session.error") handler({ data: { message: "Tool permission denied by SDK runtime." } });
+          return () => {};
+        },
+        sendAndWait: async () => ({ data: { content: "Task completed successfully." } }),
+      }),
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    autoCommit: false,
+  });
+
+  const state = await runEngine(options);
+  assert.equal(state.status, "failed");
+  assert.equal(state.tasks["1.1"]?.status, "failed");
+  assert.match(state.tasks["1.1"]?.errorMessage ?? "", /Tool permission denied/);
+  const attempt = state.tasks["1.1"]!.attemptHistory![0]!;
+  const evidence = JSON.parse(readFileSync(join(fixture.root, attempt.resultPath), "utf8")) as {
+    outcome: string;
+    result: { success: boolean; errorMessage?: string };
+  };
+  assert.equal(evidence.outcome, "failed");
+  assert.equal(evidence.result.success, false);
+  assert.match(evidence.result.errorMessage ?? "", /Tool permission denied/);
+  const events = readFileSync(options.auditPath, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { action: string; note?: string });
+  assert.ok(events.some((event) => event.action === "task.failed" && /Tool permission denied/.test(event.note ?? "")));
+  assert.ok(events.some((event) => event.action === "run.failed"));
+  assert.ok(!events.some((event) => event.action === "task.complete"));
 });
 
 function addStrictDependentPhase(fixture: EngineFixture, phaseOne: Partial<ManifestPhase> = {}): void {
@@ -1090,10 +1152,19 @@ test("SDK cancellation pauses the engine durably and a normal run resumes the ta
   assert.equal(paused.tasks["1.1"]?.failureKind, "cancelled");
   assert.equal(loadState(options.statePath)?.status, "paused");
   assert.equal(loadState(options.statePath)?.tasks["1.1"]?.status, "pending");
+  const cancelledAttempt = paused.tasks["1.1"]!.attemptHistory![0]!;
+  const evidence = JSON.parse(readFileSync(join(fixture.root, cancelledAttempt.resultPath), "utf8")) as {
+    outcome: string;
+    result: { failureKind?: string };
+  };
+  assert.equal(evidence.outcome, "cancelled");
+  assert.equal(evidence.result.failureKind, "cancelled");
+  assert.match(readFileSync(options.auditPath, "utf8"), /"action":"run\.paused"/);
 
   const resumed = await runEngine({ ...options, signal: undefined });
   assert.equal(resumed.status, "complete");
   assert.deepEqual(resumed.tasks["1.1"]?.attemptHistory?.map((attempt) => attempt.outcome), ["cancelled", "passed"]);
+  assert.match(readFileSync(options.auditPath, "utf8"), /"action":"run\.complete"/);
 });
 
 test("SDK execution honors the engine stop control after the current task", async (t) => {
@@ -1222,6 +1293,9 @@ test("SDK replay retries only failed work and preserves completed task history",
   assert.equal(replayed.tasks["1.2"]?.status, "complete");
   assert.deepEqual(replayed.tasks["1.2"]?.attemptHistory?.map((attempt) => attempt.outcome), ["failed", "passed"]);
   assert.equal(invocations, 2);
+  const events = readFileSync(options.auditPath, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { action: string; taskId?: string });
+  assert.ok(events.some((event) => event.action === "task.failed" && event.taskId === "1.2"));
+  assert.ok(events.some((event) => event.action === "task.complete" && event.taskId === "1.2"));
 });
 
 test("human review pauses without dispatch and resumes only with task-bound evidence", async () => {

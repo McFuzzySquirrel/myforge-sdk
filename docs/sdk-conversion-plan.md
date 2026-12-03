@@ -1,8 +1,8 @@
 # MyForge SDK conversion plan
 
-**Status:** Phases 0–2 are complete and Phase 3 is in progress. SDK authoring
-remains opt-in, with unsupported choices explicit; broader engine parity and
-live acceptance remain tracked in Phases 3–4.
+**Status:** Phases 0–3 are complete. SDK authoring remains opt-in, with
+unsupported choices explicit; authenticated live and platform acceptance
+remain tracked in Phase 4.
 
 ## Goal and boundaries
 
@@ -137,7 +137,7 @@ conditional follow-up within the Phase 5 plan.
 | 0 — Requirements and parity | Complete — reviewed requirements and canonical validation recorded. |
 | 1 — Runtime boundary | Complete — focused lifecycle, permission, and runtime checks passed. |
 | 2 — Authoring parity | Complete — supported opt-in journeys, existing-project safeguards, session boundaries, and regressions verified by the full launcher suite. |
-| 3 — Engine parity | In progress — P3-01 gates, P3-02 recovery controls, and P3-03 isolation/session recovery passed synthetic SDK checks; remaining parity work is open. |
+| 3 — Engine parity | Complete — P3-01 through P3-08 passed synthetic SDK/engine checks. Authenticated live recovery and classic-versus-SDK service comparison were not run; broader acceptance remains in Phase 4. |
 | 4 — Acceptance | Broader release evidence is not run. |
 | 5 — Release and cutover | Not started; no cutover decision recorded. |
 
