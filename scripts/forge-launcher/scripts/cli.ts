@@ -13,6 +13,7 @@ import { detectRepoRoot } from "./paths.ts";
 import {
   runSdkFeatureIncrementContinue,
   runSdkFeaturePrdAuthoring,
+  runSdkIdeaAuthoring,
   runSdkPrdAuthoring,
   runSdkResumeAuthoring,
   runSdkSkillsAuthoring,
@@ -51,6 +52,7 @@ Usage:
   forge-launcher feature-increment [--repo <path>] [--prompt <text>] [--run] # author, update team, compile, optionally run
   forge-launcher feature-increment-continue [--repo <path>] # update team and compile after interactive feature authoring
   forge-launcher sdk-prd [--repo <path>]       # experimental interactive Copilot SDK PRD interview
+  forge-launcher sdk-idea [--repo <path>]      # experimental interactive Copilot SDK idea exploration
   forge-launcher sdk-feature-prd --prompt <text> [--repo <path>] # experimental SDK feature authoring
   forge-launcher sdk-team [--repo <path>]       # experimental interactive Copilot SDK team generation
   forge-launcher sdk-skills [--repo <path>]     # experimental interactive Copilot SDK project-skill generation
@@ -147,6 +149,26 @@ async function main(): Promise<number> {
     models[stage] = value;
   }
   const authoringOptions: AuthoringOptions = { models, ...(requestedRunner !== undefined ? { runner: requestedRunner } : {}) };
+
+  if (args[0] === "sdk-idea") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-idea only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-idea [--repo <path>] [--prd-model <id|inherit>]  # interactive; SDK default model\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    await resolveAuthoringModel(repo, "prd", "copilot-sdk", models);
+    await runSdkIdeaAuthoring(repo);
+    return 0;
+  }
 
   if (args[0] === "sdk-prd") {
     if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {

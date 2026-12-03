@@ -119,7 +119,7 @@ test("harness to runner mapping accepts harness names and harness roots alike", 
 
 test("the authoring runner options are the five the console offers, inherit first", () => {
   assert.deepEqual(AUTHORING_RUNNER_OPTIONS.map(([value]) => value), ["inherit", "opencode", "copilot", "copilot-sdk", "claude"]);
-  assert.deepEqual(AUTHORING_RUNNER_OPTIONS.map(([, label]) => label), ["Inherit from harness", "OpenCode", "Copilot", "Copilot SDK (experimental; PRD + feature PRD)", "Claude Code"]);
+  assert.deepEqual(AUTHORING_RUNNER_OPTIONS.map(([, label]) => label), ["Inherit from harness", "OpenCode", "Copilot", "Copilot SDK (experimental; Idea + PRD + feature PRD + team + skills)", "Claude Code"]);
 });
 
 test("effectiveRunner falls back to the harness rule only for inherit", () => {

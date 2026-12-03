@@ -111,22 +111,24 @@ a guided setup use the **interactive** authoring action on Build status. There i
 no headless requirements-authoring alternative. Use the **Terminal** view to
 run a session in the browser, or choose **Open in external terminal** there.
 
-For opt-in SDK authoring, choose **Experimental Copilot SDK PRD interview** or
-select **Interactive authoring** → **Author a feature** in Terminal, or select
-**Copilot SDK (experimental; PRD + feature PRD + team + skills)** as the
+For opt-in SDK authoring, choose **Explore an Idea** or **Experimental Copilot
+SDK PRD interview**, select **Interactive authoring** → **Author a feature** in
+Terminal, or select **Copilot SDK (experimental; Idea + PRD + feature PRD +
+team + skills)** as the
 authoring runner. To generate a team or project skills from Terminal, select
 that runner in Settings and choose **Generate agent team** or **Generate
 project skills**. Approve or reject tool requests and type `/exit` when
 finished. The session validates canonical requirements and derivation outputs;
 review them as usual. Feature authoring must create or change a feature
 document and pass canonical validation. CLI alternatives are
-`forge-launcher sdk-team --repo <path>` and `forge-launcher sdk-skills --repo
-<path>`. SDK-backed feature-increment continuation is not implemented yet;
-explicitly select a classic runner for that workflow.
-Idea authoring remains unsupported, and configured SDK model overrides fail
-without falling back. This option has additional
-[SDK prerequisites](workflow-engine.md#experimental-copilot-sdk)
-and does not replace the normal authoring session.
+`forge-launcher sdk-idea --repo <path>`, `forge-launcher sdk-team --repo
+<path>`, and `forge-launcher sdk-skills --repo <path>`. Idea exploration waits
+for explicit confirmation before writing `docs/IDEA.md` and the identical root
+compatibility copy. Feature-increment continuation is available through the
+Console Overview when an existing PRD and generated team are present.
+Configured SDK model overrides fail without falling back. This option has
+[SDK prerequisites](workflow-engine.md#experimental-copilot-sdk) and does not
+replace the normal authoring session.
 
 The **Terminal** view supports the selected project tool, Idea/Project-brief/
 feature authoring sessions, keyboard input, and terminal resizing. It runs a
@@ -429,9 +431,10 @@ skill directory happens to exist.
 An **Authoring runner** select sits above the stage model selects in both the
 New Project wizard and the **Settings → Authoring** section. It offers
 **Inherit from harness**, **OpenCode**, **Copilot**, **Copilot SDK
-(experimental; PRD + feature PRD + team + skills)**, and **Claude Code**. The
-SDK option supports interactive PRD, feature-PRD, team, and project-skill
-authoring but does not provide verified model choices.
+(experimental; Idea + PRD + feature PRD + team + skills)**, and **Claude Code**. The
+SDK option supports interactive idea, PRD, feature-PRD, team, and project-skill
+authoring, as well as Console feature-increment continuation, but does not
+provide verified model choices.
 Inherit means Copilot for a GitHub repository and OpenCode for every other
 harness, including a Claude one. The stage model dropdowns follow the selected
 runner: changing it reloads that runner's saved inventory without probing, and

@@ -98,6 +98,18 @@ export function runSdkPrdInterview(
   });
 }
 
+export function runSdkIdeaInterview(
+  client: SdkInterviewClient,
+  repoRoot: string,
+  directories: string[],
+  io: { ask(question: string): Promise<string>; write(text: string): void },
+): Promise<void> {
+  return runSdkInterview(client, repoRoot, directories, io, {
+    opening: "Experimental Copilot SDK idea exploration using the SDK default model.",
+    prompt: "Use the forge-grill-idea skill. Read docs/IDEA.md and any docs/research/*.md, then interview me in rounds to sharpen the idea. Do not write files until I confirm we share an understanding. After confirmation, update docs/IDEA.md and the root IDEA.md compatibility copy, preserving unresolved questions. Do not author the PRD, generate the team or skills, or start a build.",
+  });
+}
+
 export function runSdkFeaturePrdInterview(
   client: SdkInterviewClient,
   repoRoot: string,

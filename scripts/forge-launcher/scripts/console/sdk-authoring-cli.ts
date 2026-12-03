@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -33,6 +33,7 @@ import {
 import { assertSupportedSdkNodeRuntime, sdkRuntimeEnvironment } from "../sdk-runtime-env.ts";
 import {
   runSdkFeaturePrdInterview,
+  runSdkIdeaInterview,
   runSdkPrdInterview,
   runSdkResumeInterview,
   runSdkSkillsInterview,
@@ -124,6 +125,25 @@ interface SdkSkillAuthoringSnapshot {
   protectedFingerprint: string;
   existingSkillEntries: string[];
   plannedSkillNames: string[];
+}
+
+export interface SdkIdeaAuthoringSnapshot {
+  ideaFingerprint: string;
+}
+
+export function snapshotSdkIdeaAuthoring(repoRoot: string): SdkIdeaAuthoringSnapshot {
+  return { ideaFingerprint: fingerprintFiles(repoRoot, ["docs/IDEA.md"]) };
+}
+
+export function finalizeSdkIdeaAuthoring(repoRoot: string, snapshot: SdkIdeaAuthoringSnapshot): void {
+  const ideaPath = join(repoRoot, "docs", "IDEA.md");
+  const rootIdeaPath = join(repoRoot, "IDEA.md");
+  if (!existsSync(ideaPath) || fingerprintFiles(repoRoot, ["docs/IDEA.md"]) === snapshot.ideaFingerprint) {
+    throw new Error("SDK idea interview exited without changing docs/IDEA.md.");
+  }
+  if (!existsSync(rootIdeaPath) || readFileSync(rootIdeaPath, "utf8") !== readFileSync(ideaPath, "utf8")) {
+    throw new Error("SDK idea authoring must keep the root IDEA.md compatibility copy identical to docs/IDEA.md.");
+  }
 }
 
 function activeSkillEntries(repoRoot: string, harnessRoot: HarnessRoot): string[] {
@@ -248,6 +268,14 @@ export async function runSdkPrdAuthoring(repoRoot = process.cwd()): Promise<void
     await runSdkPrdInterview(client, repoRoot, directories, io);
     const outputs = await validateAuthoredPrd(repoRoot);
     recordValidatedPrd(repoRoot, outputs);
+  });
+}
+
+export async function runSdkIdeaAuthoring(repoRoot = process.cwd()): Promise<void> {
+  await runSdkInteractiveAuthoring(repoRoot, "forge-grill-idea", async (client, directories, io) => {
+    const snapshot = snapshotSdkIdeaAuthoring(repoRoot);
+    await runSdkIdeaInterview(client, repoRoot, directories, io);
+    finalizeSdkIdeaAuthoring(repoRoot, snapshot);
   });
 }
 
@@ -455,6 +483,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     ? Promise.reject(parseError)
     : mode === undefined
       ? runSdkPrdAuthoring(repoRoot)
+      : mode === "idea" && !featurePrompt
+      ? runSdkIdeaAuthoring(repoRoot)
       : mode === "feature-prd" && featurePrompt
         ? runSdkFeaturePrdAuthoring(featurePrompt, repoRoot)
         : mode === "team" && !featurePrompt
@@ -463,7 +493,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
             ? runSdkSkillsAuthoring(repoRoot)
             : mode === "feature-increment-continue" && !featurePrompt
               ? runSdkFeatureIncrementContinue(repoRoot)
-              : Promise.reject(new Error("Usage: sdk-authoring-cli [feature-prd --prompt <text>] | [team|skills|feature-increment-continue] [--repo <path>]"));
+              : Promise.reject(new Error("Usage: sdk-authoring-cli [idea] | [feature-prd --prompt <text>] | [team|skills|feature-increment-continue] [--repo <path>]"));
   void run.catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

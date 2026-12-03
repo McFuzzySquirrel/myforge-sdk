@@ -794,6 +794,7 @@ test("settings CLI saves and clears the authoring runner", (t) => {
   });
   invoke(["authoring-config", "--repo", repo, "--runner", "copilot-sdk"]);
   assert.equal(loadAuthoringConfig(repo).runner, "copilot-sdk");
+  assert.match(invoke(["sdk-idea", "--help"]), /sdk-idea \[--repo <path>\]/);
   assert.match(invoke(["sdk-prd", "--help"]), /SDK default model/);
   invoke(["authoring-config", "--repo", repo, "--runner", "claude"]);
   assert.equal(loadAuthoringConfig(repo).runner, "claude");

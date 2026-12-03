@@ -15,13 +15,16 @@ import {
 import { HARNESS_ROOTS } from "./repo-metadata.ts";
 import { detectHarnessRoot } from "./console/paths.ts";
 import {
+  finalizeSdkIdeaAuthoring,
   finalizeSdkFeaturePrdAuthoring,
   finalizeSdkSkillAuthoring,
   finalizeSdkTeamAuthoring,
+  runSdkIdeaAuthoring,
   runSdkFeaturePrdAuthoring,
   runSdkFeatureIncrementContinue,
   runSdkSkillsAuthoring,
   runSdkTeamAuthoring,
+  snapshotSdkIdeaAuthoring,
   snapshotSdkSkillAuthoring,
 } from "./console/sdk-authoring-cli.ts";
 
@@ -33,6 +36,20 @@ function makeRepo(): string {
   fs.writeFileSync(path.join(repo, "docs", "features", "core.md"), "# Core\n");
   return repo;
 }
+
+test("SDK idea completion requires a changed idea and matching root compatibility copy", async (t) => {
+  const repo = makeRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Existing idea\n");
+  fs.writeFileSync(path.join(repo, "IDEA.md"), "# Existing idea\n");
+  const snapshot = snapshotSdkIdeaAuthoring(repo);
+
+  assert.throws(() => finalizeSdkIdeaAuthoring(repo, snapshot), /without changing docs\/IDEA.md/);
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Reviewed idea\n");
+  assert.throws(() => finalizeSdkIdeaAuthoring(repo, snapshot), /compatibility copy identical/);
+  fs.writeFileSync(path.join(repo, "IDEA.md"), "# Reviewed idea\n");
+  assert.doesNotThrow(() => finalizeSdkIdeaAuthoring(repo, snapshot));
+});
 
 test("SDK feature completion refuses unchanged features without validating or recording success", async (t) => {
   const repo = makeRepo();
@@ -100,6 +117,17 @@ test("the stub offline lock blocks direct SDK feature authoring", async () => {
   process.env.FORGE_RUN_WITH = "stub";
   try {
     await assert.rejects(runSdkFeaturePrdAuthoring("add billing", "/missing"), /offline lock/);
+  } finally {
+    if (prior === undefined) delete process.env.FORGE_RUN_WITH;
+    else process.env.FORGE_RUN_WITH = prior;
+  }
+});
+
+test("the stub offline lock blocks direct SDK idea authoring", async () => {
+  const prior = process.env.FORGE_RUN_WITH;
+  process.env.FORGE_RUN_WITH = "stub";
+  try {
+    await assert.rejects(runSdkIdeaAuthoring("/missing"), /offline lock/);
   } finally {
     if (prior === undefined) delete process.env.FORGE_RUN_WITH;
     else process.env.FORGE_RUN_WITH = prior;

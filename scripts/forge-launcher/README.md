@@ -53,6 +53,7 @@ the queued command it prints.
 | `forge-launcher console [--repo <path>] [--external-origin <https-origin>]` | Loopback web UI (`http://127.0.0.1:4300`) for authoring, build monitoring, and run controls; external origin supports a trusted HTTPS proxy. |
 | `forge-launcher draft-team \| draft-skills [--repo <path>]` | Headless derivation stages (PRD → agent team → project skills). |
 | `forge-launcher draft-prd \| draft-existing-prd [--repo <path>]` | Report the interactive requirements handoff. The PRD is never authored headlessly — see [ADR-060](../../docs/adr/060-interactive-requirements-authoring.md). |
+| `forge-launcher sdk-idea [--repo <path>]` | Run an opt-in SDK idea interview; require explicit confirmation before writing the Idea and its root compatibility copy. |
 | `forge-launcher sdk-prd [--repo <path>]` | Run the opt-in Copilot SDK PRD interview. |
 | `forge-launcher sdk-feature-prd --prompt <text> [--repo <path>]` | Run an opt-in SDK feature interview and validate canonical requirements. |
 | `forge-launcher sdk-team [--repo <path>]` | Generate an agent team interactively from a validated PRD; project-skill generation is a separate `sdk-skills` stage. |

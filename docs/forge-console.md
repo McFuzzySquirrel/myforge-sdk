@@ -80,7 +80,7 @@ In **Terminal**, select **Experimental Copilot SDK PRD interview** and start
 the session for a bootstrapped project. Answer the interview and approve or
 reject each presented tool request; type `/exit` to end. The PRD is validated
 on exit and still requires human review. You can also select **Copilot SDK
-(experimental; PRD + feature PRD + team + skills)** as the authoring runner,
+(experimental; Idea + PRD + feature PRD + team + skills)** as the authoring runner,
 or run `forge-launcher sdk-prd [--repo <path>]`. To add a feature, select
 **Interactive authoring** then **Author a feature** in Terminal, or run
 `forge-launcher sdk-feature-prd --prompt "Describe the feature" [--repo <path>]`.
@@ -94,10 +94,13 @@ and authoring-state gates. After changing a feature, use **Continue after
 authoring** in Overview to open **Continue feature increment** in Terminal.
 This validates the PRD, runs the SDK team and skills interviews, then compiles
 the manifest; review the resulting task changes before running them. An
-existing PRD and generated agent team are required. Idea authoring remains
-unsupported and fails without starting a classic runner. No verified SDK model
-inventory is available: configured PRD, team, or skills model overrides are
-rejected, and unconfigured sessions use the SDK default model.
+existing PRD and generated agent team are required. To explore an idea, choose
+**Explore an Idea** in Terminal with the SDK runner selected, or run
+`forge-launcher sdk-idea [--repo <path>]`. The interview requires confirmation
+before writing `docs/IDEA.md` and its matching root compatibility copy; it does
+not author a PRD or start a build. No verified SDK model inventory is available:
+configured PRD, team, or skills model overrides are rejected, and unconfigured
+sessions use the SDK default model.
 SDK interviews print a session ID; resume one from a shell with
 `forge-launcher sdk-resume --session-id <id> [--repo <path>]`. Pending tool
 work is treated as interrupted rather than replayed; review the transcript and

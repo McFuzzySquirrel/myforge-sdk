@@ -87,10 +87,9 @@ test("Console routes SDK PRD and feature authoring to the SDK and rejects unsupp
   assert.equal(skillsCommand.cli, "copilot-sdk");
   assert.deepEqual(skillsCommand.args.slice(-3), ["skills", "--repo", root]);
   assert.equal(featureIncrementHandoffHasChange(root), false, "the baseline handoff prevents continuation before a feature changes");
-  await assert.rejects(
-    resolveTerminalCommand({ type: "start", mode: "authoring", target: "idea" }, root),
-    /does not support idea/,
-  );
+  const ideaCommand = await resolveTerminalCommand({ type: "start", mode: "authoring", target: "idea" }, root);
+  assert.equal(ideaCommand.cli, "copilot-sdk");
+  assert.deepEqual(ideaCommand.args.slice(-3), ["idea", "--repo", root]);
   saveAuthoringConfig(root, { version: 1, models: { prd: "gpt-6-astra" }, runner: "copilot-sdk" });
   await assert.rejects(
     resolveTerminalCommand({ type: "start", mode: "authoring", target: "prd" }, root),
@@ -98,6 +97,10 @@ test("Console routes SDK PRD and feature authoring to the SDK and rejects unsupp
   );
   await assert.rejects(
     resolveTerminalCommand({ type: "start", mode: "authoring", target: "feature-prd", prompt: "add billing" }, root),
+    /Explicit prd model "gpt-6-astra" is unsupported/,
+  );
+  await assert.rejects(
+    resolveTerminalCommand({ type: "start", mode: "authoring", target: "idea" }, root),
     /Explicit prd model "gpt-6-astra" is unsupported/,
   );
   saveAuthoringConfig(root, { version: 1, models: { team: "gpt-6-astra" }, runner: "copilot-sdk" });

@@ -5,7 +5,12 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CopilotClient, CreateSessionOptions, ResumeSessionOptions } from "@microsoft/copilot-sdk";
-import { runSdkFeaturePrdInterview, runSdkPrdInterview, runSdkResumeInterview } from "./console/sdk-interview.ts";
+import {
+  runSdkFeaturePrdInterview,
+  runSdkIdeaInterview,
+  runSdkPrdInterview,
+  runSdkResumeInterview,
+} from "./console/sdk-interview.ts";
 import { sdkRuntimeEnvironment } from "./sdk-runtime-env.ts";
 
 test("SDK interview handles approval, questions and multiple conversation turns", async () => {
@@ -189,6 +194,31 @@ test("SDK feature interview uses the requested feature journey and disconnects o
   assert.match(prompt, /docs\/features/);
   assert.ok(output.some((text) => text.includes("feature interview")));
   assert.equal(disconnected, true);
+});
+
+test("SDK idea interview requires confirmation before the skill writes its compatibility artifacts", async () => {
+  let prompt = "";
+  const client = {
+    createSession: async () => ({
+      sessionId: "idea-session",
+      on: () => () => {},
+      disconnect: async () => {},
+      sendAndWait: async (request: { prompt: string }) => {
+        prompt = request.prompt;
+        return { data: { content: "Idea interview ready." } };
+      },
+    }),
+  } as unknown as Pick<CopilotClient, "createSession">;
+
+  await runSdkIdeaInterview(client, "/project", ["/project/.agents/skills"], {
+    ask: async () => "/exit",
+    write: () => {},
+  });
+
+  assert.match(prompt, /forge-grill-idea/);
+  assert.match(prompt, /Do not write files until I confirm/);
+  assert.match(prompt, /root IDEA\.md compatibility copy/);
+  assert.match(prompt, /Do not author the PRD/);
 });
 
 test("SDK interview handles a real runtime question and permission using a local model", {

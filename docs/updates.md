@@ -4,6 +4,17 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.141
+
+### Add opt-in SDK idea exploration
+
+- Add `forge-launcher sdk-idea` and Console Terminal routing to the existing
+  idea-grilling workflow, with an explicit confirmation gate before writing.
+- Require the updated `docs/IDEA.md` and root compatibility copy to match;
+  SDK idea authoring does not create a PRD or start a build.
+
+---
+
 ## December 2026 - v3.140
 
 ### Resume interrupted SDK authoring sessions

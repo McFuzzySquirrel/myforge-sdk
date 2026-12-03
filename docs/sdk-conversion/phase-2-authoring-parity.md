@@ -1,8 +1,8 @@
 # Phase 2 — Bring authoring workflows to parity
 
 - **Main plan:** [MyForge SDK conversion plan](../sdk-conversion-plan.md)
-- **Status:** In progress; deliberate runner selection and explicit unsupported
-  outcomes are implemented. The broader authoring journeys remain open.
+- **Status:** In progress; deliberate runner selection, SDK Idea exploration,
+  and explicit unsupported outcomes are implemented. Broader parity remains open.
 - **Dependency:** Phase 1 exit gate.
 
 ## Purpose and traceability
@@ -24,7 +24,7 @@ Current code touchpoints:
   `copilot`, `opencode`, `claude`, and opt-in `copilot-sdk`, with
   invocation/environment/project/system precedence.
 - [`sdk-authoring-cli.ts`](../../scripts/forge-launcher/scripts/console/sdk-authoring-cli.ts)
-  launches interactive SDK PRD, feature-PRD, team, and project-skill sessions.
+  launches interactive SDK Idea, PRD, feature-PRD, team, and project-skill sessions.
 - [`sdk-interview.ts`](../../scripts/forge-launcher/scripts/console/sdk-interview.ts)
   provides streaming, interactive questions, per-request approval, and
   session disconnect and explicit session resume.
@@ -101,10 +101,10 @@ live credentials for routine unit tests.
 
 | Checklist item | Outcome | Evidence | Limitation / open issue |
 |---|---|---|---|
-| P2-01 | Complete — selection boundary | `authoring-config.ts`, `console/dashboard/runners.ts`, `cli.ts` (`sdk-prd`), `console/server.ts` (`resolveTerminalCommand`), selection tests in `authoring.test.ts`, `console-authoring.test.ts`, and `dashboard-state.test.ts` | SDK PRD, feature-PRD, team, and project-skill interviews are selectable through the supported CLI/Console routes; broader SDK authoring journeys remain open. |
+| P2-01 | Complete — selection boundary | `authoring-config.ts`, `console/dashboard/runners.ts`, `cli.ts` (`sdk-idea` and `sdk-prd`), `console/server.ts` (`resolveTerminalCommand`), selection tests in `authoring.test.ts`, `console-authoring.test.ts`, and `dashboard-state.test.ts` | SDK Idea, PRD, feature-PRD, team, and project-skill interviews are selectable through the supported CLI/Console routes; broader SDK authoring journeys remain open. |
 | P2-02 | Complete — selection boundary | Runner precedence and saved configuration regressions in `authoring.test.ts`; global setting round-trip and precedence in `settings.test.ts`; Console config API regression in `console-authoring.test.ts` | Existing classic values remain valid; broader journey-level state parity remains open. |
-| P2-03 | In progress — feature-PRD, team, project-skill, and feature-increment slices | `sdk-feature-prd` CLI and Console Terminal routing; `sdk-team` and `sdk-skills` use `forge-build-agent-team` and `forge-build-project-skills`; `sdk-feature-increment-continue` and the Console Overview handoff now validate the changed feature, run team and skills authoring, then compile the manifest. | Broader existing-repository authoring and live SDK feature, team, or skills interview evidence remain open. |
-| P2-04 | In progress — feature validation and downstream invalidation | `sdk-authoring-cli.ts` records the PRD stage only after feature changes pass canonical validation; continuation preserves its handoff on downstream failure and clears it only after successful manifest compilation. Tests prove validation failure cannot record success and feature changes make completed team/skills stages stale. | Full existing-project compatibility and end-to-end review-handoff evidence remain open; no live SDK authoring session was run. |
+| P2-03 | In progress — idea, feature-PRD, team, project-skill, and feature-increment slices | `sdk-idea` CLI and Console Terminal route to `forge-grill-idea`; idea completion requires a changed `docs/IDEA.md` and identical root compatibility copy. `sdk-feature-prd`, `sdk-team`, and `sdk-skills` provide the other authoring stages; continuation validates the changed feature, runs team and skills authoring, then compiles the manifest. | Broader existing-repository authoring and live SDK interview evidence remain open. |
+| P2-04 | In progress — canonical validation, Idea confirmation, and downstream invalidation | Idea interview instructs the skill to wait for explicit user confirmation before writing and validates that both Idea copies changed consistently. Feature authoring records the PRD stage only after canonical validation; continuation preserves its handoff on downstream failure and clears it only after successful manifest compilation. | Full existing-project compatibility and end-to-end review-handoff evidence remain open; no live SDK authoring session was run. |
 | P2-05 | In progress — interactive session lifecycle | `sdk-interview.ts` resumes by explicit session ID with the pinned SDK API; it prints IDs for new sessions, refuses transcript repair, and leaves pending tool work interrupted. `sdk-interview.test.ts` exercises create/resume against a local model runtime and covers per-request approval/denial, user questions, multiple turns, streamed deltas, SDK errors, missing responses, and disconnect cleanup. | No live authenticated Copilot resume was run. Broader end-to-end interrupted authoring recovery remains open. |
 | P2-06 | Complete — selection boundary | Unsupported Console targets, configured SDK model overrides, SDK inventory, headless CLI generation, and retirement paths now fail explicitly; tested in `authoring.test.ts`, `console-authoring.test.ts`, and `retire.test.ts` (including rejection before retirement-skill installation) | Full parity journey support is still open under P2-03–P2-05. |
-| P2-07 | In progress | Launcher typecheck and build passed; all 81 targeted tests across `authoring.test.ts`, `sdk-interview.test.ts`, and `sdk-authoring-cli.test.ts` passed, including create/resume against a local SDK runtime, alongside the 51 continuation/Console/Terminal tests recorded for v3.139. README/changelog version consistency and `git diff --check` passed. | Phase 2 remains open for broader journey-state, existing-project compatibility, end-to-end interruption/recovery, and live SDK interview evidence. |
+| P2-07 | In progress | Launcher typecheck/build passed; six focused test files cover CLI help, Console routing, Idea artifact completion, SDK interview prompting, and local create/resume runtime. README/changelog version sync and `git diff --check` passed. | Phase 2 remains open for broader journey-state, existing-project compatibility, end-to-end interruption/recovery, and live SDK interview evidence. |

@@ -314,7 +314,6 @@ export async function resolveTerminalCommand(request: TerminalStartRequest, repo
   }
   const runner = selectedAuthoringRunner(repoRoot);
   if (runner === "copilot-sdk") {
-    if (request.target === "idea") throw new Error("Copilot SDK authoring does not support idea; no other runner was started.");
     if (request.target === "feature-increment-continue") {
       if (!featureIncrementHandoffHasChange(repoRoot)) {
         throw new Error("SDK feature-increment continuation requires a feature added or changed after its interview.");
@@ -339,7 +338,9 @@ export async function resolveTerminalCommand(request: TerminalStartRequest, repo
     const ts = fileURLToPath(new URL("./sdk-authoring-cli.ts", import.meta.url));
     const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
     const args = fs.existsSync(js) ? [js] : ["--import", tsx, ts];
-    if (request.target === "feature-prd") {
+    if (request.target === "idea") {
+      args.push("idea", "--repo", repoRoot);
+    } else if (request.target === "feature-prd") {
       if (!request.prompt?.trim()) throw new Error("SDK feature-PRD authoring requires a feature prompt.");
       recordFeatureIncrementHandoff(repoRoot);
       args.push("feature-prd", "--prompt", request.prompt);

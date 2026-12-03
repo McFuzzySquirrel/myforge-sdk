@@ -117,6 +117,7 @@ forge-launcher resume [--repo <path>] [--non-interactive] [--dry-run]
 forge-launcher console [--repo <path>] [--port <n>] [--external-origin <https-origin>] [--no-open]
 forge-launcher draft-prd --repo <path> [model flags]
 forge-launcher draft-existing-prd --repo <path> [model flags]
+forge-launcher sdk-idea [--repo <path>] [--prd-model <id|inherit>]
 forge-launcher sdk-prd [--repo <path>] [--prd-model <id|inherit>]
 forge-launcher sdk-feature-prd --prompt "Describe the feature" [--repo <path>] [--prd-model <id|inherit>]
 forge-launcher sdk-team [--repo <path>] [--team-model <id|inherit>]
@@ -282,10 +283,13 @@ sources decided it. Only `FORGE_RUN_WITH` may name the offline `stub` runner;
 also an offline lock rather than a preference: it wins over every other source,
 including `--runner`, so an offline run never spawns a real runner.
 
-`copilot-sdk` supports interactive PRD authoring through `forge-launcher
-sdk-prd`, feature-PRD authoring through `forge-launcher sdk-feature-prd
---prompt <text>` or the Console Terminal, and interactive agent-team generation
-through `forge-launcher sdk-team` and project-skill generation through
+`copilot-sdk` supports interactive idea exploration through `forge-launcher
+sdk-idea` and the Console Terminal, writing `docs/IDEA.md` only after explicit
+confirmation and keeping the root `IDEA.md` compatibility copy identical.
+It supports PRD authoring through `forge-launcher sdk-prd`, feature-PRD
+authoring through `forge-launcher sdk-feature-prd --prompt <text>` or the
+Console Terminal, and interactive agent-team generation through
+`forge-launcher sdk-team` and project-skill generation through
 `forge-launcher sdk-skills`. Team generation validates the existing PRD and
 generated handoff; skill generation requires a current team stage, validates
 generated packages, records stage state, and refuses changes to protected
@@ -302,9 +306,9 @@ Resume does not replay pending tool work or repair a damaged transcript; those
 outcomes must be reviewed before continuing. The SDK does not expose a verified
 authoring-model inventory; configured PRD, team, or skills model overrides
 therefore fail explicitly instead of being ignored, and an unconfigured
-session uses the SDK default model. Idea and other unsupported authoring
-journeys never fall back to a classic runner. `authoring-models` remains a
-classic-runner inventory command.
+session uses the SDK default model. Other unsupported authoring journeys never
+fall back to a classic runner. `authoring-models` remains a classic-runner
+inventory command.
 
 The separate project-skill stage consumes `docs/SKILL-CANDIDATES.json` and
 records its result in `docs/authoring-state.json`. Each stage records status,

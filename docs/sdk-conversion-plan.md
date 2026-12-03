@@ -49,9 +49,9 @@ unverified until clean-install/runtime evidence is available.
   configured per-stage model overrides fail explicitly.
   See [SDK limitations](workflow-engine.md#experimental-copilot-sdk).
 - The launcher and Console offer the Copilot SDK as an explicit opt-in
-  authoring runner. PRD, feature-PRD, team, and project-skill interviews are
-  available through the supported CLI/Console routes. Feature-increment
-  continuation now validates its PRD/team prerequisites, runs team and skills
+  authoring runner. Idea, PRD, feature-PRD, team, and project-skill interviews
+  are available through the supported CLI/Console routes. Feature-increment
+  continuation validates its PRD/team prerequisites, runs team and skills
   authoring, and compiles the manifest through the Console Terminal; broader
   existing-project compatibility and parity evidence remain open. Unsupported
   SDK journeys do not fall back to a classic runner.
