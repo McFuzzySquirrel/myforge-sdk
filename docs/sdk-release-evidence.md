@@ -23,7 +23,7 @@ project content.
 
 | Scenario | Command / procedure | Result | Evidence or limitation |
 |----------|---------------------|--------|------------------------|
-| Clean-install local SDK runtime (Linux arm64) | `npm ci` in launcher, execution-adapter, and workflow-engine packages; run the local synthetic SDK test from the workflow-engine package | Passed | Offline synthetic endpoint; no authenticated service or live model. |
+| Clean-install local SDK runtime (Linux arm64) | `npm ci` in launcher, execution-adapter, and workflow-engine packages; run the local synthetic SDK test from the workflow-engine package | Passed | Offline synthetic endpoint; no authenticated service or live model. The first attempt preceded the execution-adapter install and failed to resolve `gray-matter`; after installing all three packages, the test passed. |
 | Live SDK project interview and human review | Not run | Not run | Not run |
 | Team and project-skill generation | Not run | Not run | Not run |
 | Manifest compilation and validated build | Not run | Not run | Not run |
