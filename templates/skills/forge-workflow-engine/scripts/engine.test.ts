@@ -494,6 +494,179 @@ test("SDK execution passes through the engine output and validation gates", asyn
   assert.match(audit, /run\.complete/);
 });
 
+test("manual SDK selection expands dependencies and waits for strict gates and human review", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;
+  const firstPhase = manifest.phases[0]!;
+  firstPhase.completionPolicy = "strict";
+  firstPhase.requiredOutputs = ["result.txt"];
+  firstPhase.validationCommands = [`node -e "require('fs').accessSync('result.txt')"`];
+  firstPhase.tasks[0] = {
+    ...firstPhase.tasks[0]!,
+    expectedOutputs: ["result.txt"],
+    validationCommands: [`node -e "require('fs').accessSync('result.txt')"`],
+    contract: {
+      version: 1,
+      kind: "implementation",
+      requirements: ["Write the result"],
+      acceptanceCriteria: ["Result exists"],
+      constraints: [],
+      references: ["docs/PRD.md"],
+    },
+  };
+  manifest.phases.push({
+    id: "2",
+    title: "Review",
+    description: "",
+    ownerAgents: [],
+    dependencies: ["1"],
+    approvalRequired: false,
+    completionPolicy: "strict",
+    requiredOutputs: [],
+    validationCommands: [],
+    tasks: [{
+      id: "2.1",
+      title: "Review the result",
+      description: "Human review of the completed result",
+      dependencies: ["1.1"],
+      expectedOutputs: [],
+      validationCommands: [],
+      approvalRequired: true,
+      sourceLines: [],
+      contract: {
+        version: 1,
+        kind: "human-review",
+        requirements: ["Review the delivered result"],
+        acceptanceCriteria: ["A named reviewer confirms the result"],
+        constraints: [],
+        references: ["docs/PRD.md"],
+        reviewFile: "docs/reviews/2.1.json",
+      },
+    }],
+  });
+  writeFileSync(fixture.manifestPath, JSON.stringify(manifest), "utf8");
+
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async (repoRoot) => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => ({
+        sessionId: "sdk-manual-selection",
+        on: () => () => {},
+        sendAndWait: async () => {
+          writeFileSync(join(repoRoot, "result.txt"), "verified");
+          return { data: { content: '```forge-result\n{"summary":"Wrote result","unresolved":[]}\n```' } };
+        },
+      }),
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    autoCommit: false,
+    allowNoop: false,
+    runValidation: true,
+    executionMode: "manual",
+    selectionScope: "single",
+    selectedTaskIds: ["2.1"],
+  });
+
+  const awaitingReview = await runEngine(options);
+  assert.equal(awaitingReview.status, "paused");
+  assert.deepEqual(awaitingReview.selection?.taskIds, ["1.1", "2.1"]);
+  assert.equal(awaitingReview.tasks["1.1"]?.status, "complete");
+  assert.equal(awaitingReview.phases?.["1"]?.status, "complete");
+  assert.notEqual(awaitingReview.tasks["2.1"]?.status, "complete");
+  assert.notEqual(awaitingReview.phases?.["2"]?.status, "complete");
+
+  writeFileSync(join(fixture.root, "review-evidence.md"), "The reviewer checked the delivered result against the acceptance criteria.");
+  approveHumanTask(fixture.root, manifest.phases[1]!.tasks[0]!, "Reviewer", ["review-evidence.md"]);
+  const completed = await runEngine(options);
+
+  assert.equal(completed.status, "complete");
+  assert.equal(completed.tasks["2.1"]?.status, "complete");
+  assert.equal(completed.phases?.["2"]?.status, "complete");
+});
+
+test("SDK success-shaped output cannot bypass structured task and strict phase gates", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;
+  const firstPhase = manifest.phases[0]!;
+  firstPhase.completionPolicy = "strict";
+  firstPhase.requiredOutputs = ["result.txt"];
+  firstPhase.validationCommands = [`node -e "require('fs').accessSync('result.txt')"`];
+  firstPhase.tasks[0] = {
+    ...firstPhase.tasks[0]!,
+    expectedOutputs: ["result.txt"],
+    validationCommands: [`node -e "require('fs').accessSync('result.txt')"`],
+    contract: {
+      version: 1,
+      kind: "implementation",
+      requirements: ["Write the result"],
+      acceptanceCriteria: ["Result exists"],
+      constraints: [],
+      references: ["docs/PRD.md"],
+    },
+  };
+  const secondPhase = {
+    ...firstPhase,
+    id: "2",
+    title: "Dependent phase",
+    dependencies: ["1"],
+    requiredOutputs: [],
+    validationCommands: [],
+    tasks: [{
+      ...firstPhase.tasks[0]!,
+      id: "2.1",
+      title: "Continue the work",
+      description: "Must wait for the first phase gate",
+      dependencies: [],
+      expectedOutputs: [],
+      validationCommands: [],
+      contract: undefined,
+    }],
+  };
+  manifest.phases.push(secondPhase);
+  writeFileSync(fixture.manifestPath, JSON.stringify(manifest), "utf8");
+
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async (repoRoot) => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => ({
+        sessionId: "sdk-incomplete-report",
+        on: () => () => {},
+        sendAndWait: async () => {
+          writeFileSync(join(repoRoot, "result.txt"), "verified");
+          return { data: { content: "Task completed successfully." } };
+        },
+      }),
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    autoCommit: false,
+    allowNoop: false,
+    runValidation: true,
+  });
+
+  const failed = await runEngine(options);
+  assert.equal(failed.status, "failed");
+  assert.equal(failed.tasks["1.1"]?.status, "failed");
+  assert.match(failed.tasks["1.1"]?.errorMessage ?? "", /forge-result/);
+  assert.notEqual(failed.phases?.["1"]?.status, "complete");
+  assert.equal(failed.tasks["2.1"]?.status, "pending");
+  assert.notEqual(failed.phases?.["2"]?.status, "complete");
+  const audit = readFileSync(join(fixture.root, "docs", "EXECUTION-AUDIT.jsonl"), "utf8");
+  assert.doesNotMatch(audit, /"action":"run\.complete"/);
+  assert.doesNotMatch(audit, /"action":"phase\.complete","runId":"[^"]+","phaseId":"2"/);
+});
+
 function addStrictDependentPhase(fixture: EngineFixture, phaseOne: Partial<ManifestPhase> = {}): void {
   const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;
   const first = manifest.phases[0]!;

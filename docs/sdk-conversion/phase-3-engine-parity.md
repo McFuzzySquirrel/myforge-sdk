@@ -1,7 +1,8 @@
 # Phase 3 — Prove engine and operational parity
 
 - **Main plan:** [MyForge SDK conversion plan](../sdk-conversion-plan.md)
-- **Status:** Planned; implementation beyond the initial proof is not recorded.
+- **Status:** In progress; P3-01 has synthetic SDK engine evidence. Remaining
+  operational parity work is open.
 - **Dependency:** Phase 2 exit gate.
 
 ## Purpose and traceability
@@ -29,7 +30,7 @@ Current code touchpoints:
 
 ## Checklist
 
-- [ ] **P3-01** Exercise manual and automatic SDK task selection, dependencies, strict
+- [x] **P3-01** Exercise manual and automatic SDK task selection, dependencies, strict
   phase gates, task contracts, validation, and human review.
 - [ ] **P3-02** Verify retries, pause/stop, replay, and task/phase session behavior using
   normal engine controls.
@@ -88,7 +89,7 @@ unsupported scenarios rather than treating them as passed.
 
 | Checklist item | Outcome | Evidence | Limitation / open issue |
 |---|---|---|---|
-| P3-01 | Not started | Not recorded | Depends on Phase 2 exit. |
+| P3-01 | Passed (synthetic SDK) | [`engine.test.ts`](../../templates/skills/forge-workflow-engine/scripts/engine.test.ts#L454) verifies the default automatic SDK path through output/validation gates; [`engine.test.ts`](../../templates/skills/forge-workflow-engine/scripts/engine.test.ts#L497) verifies manual dependency expansion, strict phase completion, task contracts, and human review; [`engine.test.ts`](../../templates/skills/forge-workflow-engine/scripts/engine.test.ts#L593) verifies success-shaped SDK output cannot bypass structured task and strict phase gates. `npm run typecheck --prefix templates/skills/forge-workflow-engine` and `npm test --prefix templates/skills/forge-workflow-engine` passed (324 passed, 7 skipped). | Fake SDK client; offline only. Retry/replay, pause/stop recovery, audit/artifact outcomes, concurrency/process cleanup, auto-commit, and usage/log evidence remain open. |
 | P3-02 | Not started | Not recorded | Use normal engine controls. |
 | P3-03 | Not started | Not recorded | Broader behavior exceeds the existing one-task proof. |
 | P3-04 | Not started | Not recorded | Include non-success outcomes and recovery. |
