@@ -453,6 +453,7 @@ function engineOptionsFor(
 
 test("SDK execution passes through the engine output and validation gates", async (t) => {
   const fixture = makeEngineFixture({
+    produces: "work.result",
     expectedOutputs: ["result.txt"],
     validationCommands: [`node -e "require('fs').accessSync('result.txt')"`],
     contract: { version: 1, kind: "implementation", requirements: ["Write the result"], acceptanceCriteria: ["Result exists"], constraints: [], references: ["docs/PRD.md"] },
@@ -488,10 +489,244 @@ test("SDK execution passes through the engine output and validation gates", asyn
   assert.equal(state.phases?.["1"]?.status, "complete");
   assert.deepEqual(state.blockers, []);
   assert.equal(readFileSync(join(fixture.root, "result.txt"), "utf8"), "verified");
+  assert.equal(state.tasks["1.1"]?.usage?.source, "unavailable");
+  const artifactId = state.tasks["1.1"]?.artifactId;
+  assert.ok(artifactId);
+  const artifact = new ArtifactStore({ artifactsPath: join(fixture.root, "docs", "artifacts") }).read(artifactId);
+  assert.equal(artifact?.status, "complete");
+  assert.equal(artifact?.summary, "Wrote result");
+  assert.deepEqual(artifact?.filesChanged, ["result.txt"]);
   const audit = readFileSync(join(fixture.root, "docs", "EXECUTION-AUDIT.jsonl"), "utf8");
   assert.match(audit, /task\.complete/);
   assert.match(audit, /phase\.complete/);
   assert.match(audit, /run\.complete/);
+  assert.match(audit, /artifact\.created/);
+});
+
+test("manual SDK selection expands dependencies and waits for strict gates and human review", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;
+  const firstPhase = manifest.phases[0]!;
+  firstPhase.completionPolicy = "strict";
+  firstPhase.requiredOutputs = ["result.txt"];
+  firstPhase.validationCommands = [`node -e "require('fs').accessSync('result.txt')"`];
+  firstPhase.tasks[0] = {
+    ...firstPhase.tasks[0]!,
+    expectedOutputs: ["result.txt"],
+    validationCommands: [`node -e "require('fs').accessSync('result.txt')"`],
+    contract: {
+      version: 1,
+      kind: "implementation",
+      requirements: ["Write the result"],
+      acceptanceCriteria: ["Result exists"],
+      constraints: [],
+      references: ["docs/PRD.md"],
+    },
+  };
+  manifest.phases.push({
+    id: "2",
+    title: "Review",
+    description: "",
+    ownerAgents: [],
+    dependencies: ["1"],
+    approvalRequired: false,
+    completionPolicy: "strict",
+    requiredOutputs: [],
+    validationCommands: [],
+    tasks: [{
+      id: "2.1",
+      title: "Review the result",
+      description: "Human review of the completed result",
+      dependencies: ["1.1"],
+      expectedOutputs: [],
+      validationCommands: [],
+      approvalRequired: true,
+      sourceLines: [],
+      contract: {
+        version: 1,
+        kind: "human-review",
+        requirements: ["Review the delivered result"],
+        acceptanceCriteria: ["A named reviewer confirms the result"],
+        constraints: [],
+        references: ["docs/PRD.md"],
+        reviewFile: "docs/reviews/2.1.json",
+      },
+    }],
+  });
+  writeFileSync(fixture.manifestPath, JSON.stringify(manifest), "utf8");
+
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async (repoRoot) => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => ({
+        sessionId: "sdk-manual-selection",
+        on: () => () => {},
+        sendAndWait: async () => {
+          writeFileSync(join(repoRoot, "result.txt"), "verified");
+          return { data: { content: '```forge-result\n{"summary":"Wrote result","unresolved":[]}\n```' } };
+        },
+      }),
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    autoCommit: false,
+    allowNoop: false,
+    runValidation: true,
+    executionMode: "manual",
+    selectionScope: "single",
+    selectedTaskIds: ["2.1"],
+  });
+
+  const awaitingReview = await runEngine(options);
+  assert.equal(awaitingReview.status, "paused");
+  assert.deepEqual(awaitingReview.selection?.taskIds, ["1.1", "2.1"]);
+  assert.equal(awaitingReview.tasks["1.1"]?.status, "complete");
+  assert.equal(awaitingReview.phases?.["1"]?.status, "complete");
+  assert.notEqual(awaitingReview.tasks["2.1"]?.status, "complete");
+  assert.notEqual(awaitingReview.phases?.["2"]?.status, "complete");
+
+  writeFileSync(join(fixture.root, "review-evidence.md"), "The reviewer checked the delivered result against the acceptance criteria.");
+  approveHumanTask(fixture.root, manifest.phases[1]!.tasks[0]!, "Reviewer", ["review-evidence.md"]);
+  const completed = await runEngine(options);
+
+  assert.equal(completed.status, "complete");
+  assert.equal(completed.tasks["2.1"]?.status, "complete");
+  assert.equal(completed.phases?.["2"]?.status, "complete");
+});
+
+test("SDK success-shaped output cannot bypass structured task and strict phase gates", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;
+  const firstPhase = manifest.phases[0]!;
+  firstPhase.completionPolicy = "strict";
+  firstPhase.requiredOutputs = ["result.txt"];
+  firstPhase.validationCommands = [`node -e "require('fs').accessSync('result.txt')"`];
+  firstPhase.tasks[0] = {
+    ...firstPhase.tasks[0]!,
+    expectedOutputs: ["result.txt"],
+    validationCommands: [`node -e "require('fs').accessSync('result.txt')"`],
+    contract: {
+      version: 1,
+      kind: "implementation",
+      requirements: ["Write the result"],
+      acceptanceCriteria: ["Result exists"],
+      constraints: [],
+      references: ["docs/PRD.md"],
+    },
+  };
+  const secondPhase = {
+    ...firstPhase,
+    id: "2",
+    title: "Dependent phase",
+    dependencies: ["1"],
+    requiredOutputs: [],
+    validationCommands: [],
+    tasks: [{
+      ...firstPhase.tasks[0]!,
+      id: "2.1",
+      title: "Continue the work",
+      description: "Must wait for the first phase gate",
+      dependencies: [],
+      expectedOutputs: [],
+      validationCommands: [],
+      contract: undefined,
+    }],
+  };
+  manifest.phases.push(secondPhase);
+  writeFileSync(fixture.manifestPath, JSON.stringify(manifest), "utf8");
+
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async (repoRoot) => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => ({
+        sessionId: "sdk-incomplete-report",
+        on: () => () => {},
+        sendAndWait: async () => {
+          writeFileSync(join(repoRoot, "result.txt"), "verified");
+          return { data: { content: "Task completed successfully." } };
+        },
+      }),
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    autoCommit: false,
+    allowNoop: false,
+    runValidation: true,
+  });
+
+  const failed = await runEngine(options);
+  assert.equal(failed.status, "failed");
+  assert.equal(failed.tasks["1.1"]?.status, "failed");
+  assert.match(failed.tasks["1.1"]?.errorMessage ?? "", /forge-result/);
+  assert.notEqual(failed.phases?.["1"]?.status, "complete");
+  assert.equal(failed.tasks["2.1"]?.status, "pending");
+  assert.notEqual(failed.phases?.["2"]?.status, "complete");
+  const attempt = failed.tasks["1.1"]!.attemptHistory![0]!;
+  const evidence = JSON.parse(readFileSync(join(fixture.root, attempt.resultPath), "utf8")) as {
+    outcome: string;
+    result: { success: boolean };
+    gates: Array<{ gate: string; status: string }>;
+  };
+  assert.equal(evidence.outcome, "failed");
+  assert.equal(evidence.result.success, true);
+  assert.equal(evidence.gates.find((gate) => gate.gate === "handoff")?.status, "failed");
+  const audit = readFileSync(join(fixture.root, "docs", "EXECUTION-AUDIT.jsonl"), "utf8");
+  assert.match(audit, /"action":"task\.failed"/);
+  assert.match(audit, /"action":"run\.failed"/);
+  assert.doesNotMatch(audit, /"action":"run\.complete"/);
+  assert.doesNotMatch(audit, /"action":"phase\.complete","runId":"[^"]+","phaseId":"2"/);
+});
+
+test("SDK-reported tool denial is persisted and audited as failure", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async () => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => ({
+        sessionId: "sdk-denied-session",
+        on: (event: string, handler: (event: { data: { message: string } }) => void) => {
+          if (event === "session.error") handler({ data: { message: "Tool permission denied by SDK runtime." } });
+          return () => {};
+        },
+        sendAndWait: async () => ({ data: { content: "Task completed successfully." } }),
+      }),
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    autoCommit: false,
+  });
+
+  const state = await runEngine(options);
+  assert.equal(state.status, "failed");
+  assert.equal(state.tasks["1.1"]?.status, "failed");
+  assert.match(state.tasks["1.1"]?.errorMessage ?? "", /Tool permission denied/);
+  const attempt = state.tasks["1.1"]!.attemptHistory![0]!;
+  const evidence = JSON.parse(readFileSync(join(fixture.root, attempt.resultPath), "utf8")) as {
+    outcome: string;
+    result: { success: boolean; errorMessage?: string };
+  };
+  assert.equal(evidence.outcome, "failed");
+  assert.equal(evidence.result.success, false);
+  assert.match(evidence.result.errorMessage ?? "", /Tool permission denied/);
+  const events = readFileSync(options.auditPath, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { action: string; note?: string });
+  assert.ok(events.some((event) => event.action === "task.failed" && /Tool permission denied/.test(event.note ?? "")));
+  assert.ok(events.some((event) => event.action === "run.failed"));
+  assert.ok(!events.some((event) => event.action === "task.complete"));
 });
 
 function addStrictDependentPhase(fixture: EngineFixture, phaseOne: Partial<ManifestPhase> = {}): void {
@@ -711,6 +946,356 @@ description: ${name}
   assert.ok(phaseTwoFirst.includes("Phase 1: One"), phaseTwoFirst);
   assert.ok(phaseTwoFirst.includes("Built 1.1"), phaseTwoFirst);
   assert.ok(phaseTwoFirst.includes("Built 1.2"), phaseTwoFirst);
+});
+
+test("SDK phase sessions resume from persisted state across engine runs", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  writeFileSync(join(fixture.root, ".agents", "agents", "project-orchestrator.md"),
+    "---\nname: project-orchestrator\ndescription: Coordinates work.\n---\nDelegate tasks to their owners.");
+  const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;
+  const first = manifest.phases[0]!.tasks[0]!;
+  manifest.phases[0]!.tasks.push({ ...first, id: "1.2", title: "Second task", description: "Second task" });
+  writeFileSync(fixture.manifestPath, JSON.stringify(manifest), "utf8");
+
+  const sessions: string[] = [];
+  const session = {
+    sessionId: "sdk-phase-session",
+    on: () => () => {},
+    sendAndWait: async () => ({ data: { content: "Task completed." } }),
+  };
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async () => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => {
+        sessions.push("create");
+        return session;
+      },
+      resumeSession: async (id: string) => {
+        sessions.push(`resume:${id}`);
+        return session;
+      },
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    sessionScope: "phase",
+    executionMode: "manual",
+    selectionScope: "single",
+    selectedTaskIds: ["1.1"],
+  });
+
+  const firstRun = await runEngine(options);
+  assert.equal(firstRun.status, "complete");
+  assert.equal(firstRun.sessions?.["1"], "sdk-phase-session");
+
+  const secondRun = await runEngine({ ...options, selectedTaskIds: ["1.2"] });
+  assert.equal(secondRun.status, "complete");
+  assert.equal(secondRun.tasks["1.2"]?.status, "complete");
+  assert.deepEqual(sessions, ["create", "resume:sdk-phase-session"]);
+  assert.equal(loadState(options.statePath)?.sessions?.["1"], "sdk-phase-session");
+});
+
+test("interrupted SDK phase work resumes its session without rerunning completed tasks", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  writeFileSync(join(fixture.root, ".agents", "agents", "project-orchestrator.md"),
+    "---\nname: project-orchestrator\ndescription: Coordinates work.\n---\nDelegate tasks to their owners.");
+  const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;
+  const first = manifest.phases[0]!.tasks[0]!;
+  manifest.phases[0]!.tasks.push({ ...first, id: "1.2", title: "Second task", description: "Second task", dependencies: ["1.1"] });
+  writeFileSync(fixture.manifestPath, JSON.stringify(manifest), "utf8");
+
+  const controller = new AbortController();
+  let secondRequestStarted: (() => void) | undefined;
+  const started = new Promise<void>((resolve) => { secondRequestStarted = resolve; });
+  let releaseRequest: (() => void) | undefined;
+  let requests = 0;
+  const sessions: string[] = [];
+  const session = {
+    sessionId: "sdk-phase-recovery",
+    on: () => () => {},
+    abort: async () => releaseRequest?.(),
+    sendAndWait: async () => {
+      requests += 1;
+      if (requests === 2) {
+        secondRequestStarted?.();
+        return await new Promise((resolve) => {
+          releaseRequest = () => resolve({ data: { content: "Task completed." } });
+        });
+      }
+      return { data: { content: "Task completed." } };
+    },
+  };
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async () => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => {
+        sessions.push("create");
+        return session;
+      },
+      resumeSession: async (id: string) => {
+        sessions.push(`resume:${id}`);
+        return session;
+      },
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    sessionScope: "phase",
+    signal: controller.signal,
+    autoCommit: false,
+  });
+  const inFlight = runEngine(options);
+  await started;
+  controller.abort();
+  const paused = await inFlight;
+
+  assert.equal(paused.status, "paused");
+  assert.equal(paused.tasks["1.1"]?.status, "complete");
+  assert.equal(paused.tasks["1.2"]?.status, "pending");
+  assert.equal(paused.sessions?.["1"], "sdk-phase-recovery");
+
+  const resumed = await runEngine({ ...options, signal: undefined });
+  assert.equal(resumed.status, "complete");
+  assert.equal(resumed.tasks["1.1"]?.attempt, 1);
+  assert.equal(resumed.tasks["1.2"]?.status, "complete");
+  assert.deepEqual(resumed.tasks["1.2"]?.attemptHistory?.map((attempt) => attempt.outcome), ["cancelled", "passed"]);
+  assert.deepEqual(sessions, ["create", "resume:sdk-phase-recovery", "resume:sdk-phase-recovery"]);
+});
+
+test("SDK transport failures retry through the engine and preserve attempt history", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  let invocations = 0;
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async () => {
+    invocations += 1;
+    const attempt = invocations;
+    return {
+      approveAll: () => ({ kind: "approve-once" }),
+      client: {
+        start: async () => {},
+        stop: async () => [],
+        forceStop: async () => {},
+        createSession: async () => ({
+          sessionId: `sdk-attempt-${attempt}`,
+          on: () => () => {},
+          sendAndWait: async () => {
+            if (attempt === 1) throw new Error("temporary SDK transport failure");
+            return { data: { content: "Task completed." } };
+          },
+        }),
+      },
+    } as unknown as Awaited<ReturnType<Factory>>;
+  };
+  const state = await runEngine(engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    maxRetries: 1,
+    autoCommit: false,
+  }));
+
+  assert.equal(state.status, "complete");
+  assert.equal(state.tasks["1.1"]?.attempt, 2);
+  assert.deepEqual(state.tasks["1.1"]?.attemptHistory?.map((attempt) => attempt.outcome), ["failed", "passed"]);
+  assert.match(state.tasks["1.1"]?.attemptHistory?.[0]?.reason ?? "", /temporary SDK transport failure/);
+});
+
+test("SDK cancellation pauses the engine durably and a normal run resumes the task", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  const controller = new AbortController();
+  let firstRequestStarted: (() => void) | undefined;
+  const started = new Promise<void>((resolve) => { firstRequestStarted = resolve; });
+  let releaseRequest: (() => void) | undefined;
+  let invocations = 0;
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async () => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => ({
+        sessionId: `sdk-cancel-${invocations + 1}`,
+        on: () => () => {},
+        abort: async () => releaseRequest?.(),
+        sendAndWait: async () => {
+          invocations += 1;
+          if (invocations === 1) {
+            firstRequestStarted?.();
+            return await new Promise((resolve) => {
+              releaseRequest = () => resolve({ data: { content: "Task completed." } });
+            });
+          }
+          return { data: { content: "Task completed." } };
+        },
+      }),
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    signal: controller.signal,
+    autoCommit: false,
+  });
+  const inFlight = runEngine(options);
+  await started;
+  controller.abort();
+  const paused = await inFlight;
+
+  assert.equal(paused.status, "paused");
+  assert.equal(paused.tasks["1.1"]?.status, "pending");
+  assert.equal(paused.tasks["1.1"]?.failureKind, "cancelled");
+  assert.equal(loadState(options.statePath)?.status, "paused");
+  assert.equal(loadState(options.statePath)?.tasks["1.1"]?.status, "pending");
+  const cancelledAttempt = paused.tasks["1.1"]!.attemptHistory![0]!;
+  const evidence = JSON.parse(readFileSync(join(fixture.root, cancelledAttempt.resultPath), "utf8")) as {
+    outcome: string;
+    result: { failureKind?: string };
+  };
+  assert.equal(evidence.outcome, "cancelled");
+  assert.equal(evidence.result.failureKind, "cancelled");
+  assert.match(readFileSync(options.auditPath, "utf8"), /"action":"run\.paused"/);
+
+  const resumed = await runEngine({ ...options, signal: undefined });
+  assert.equal(resumed.status, "complete");
+  assert.deepEqual(resumed.tasks["1.1"]?.attemptHistory?.map((attempt) => attempt.outcome), ["cancelled", "passed"]);
+  assert.match(readFileSync(options.auditPath, "utf8"), /"action":"run\.complete"/);
+});
+
+test("SDK execution honors the engine stop control after the current task", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;
+  const first = manifest.phases[0]!.tasks[0]!;
+  manifest.phases[0]!.tasks.push({ ...first, id: "1.2", title: "Second task", dependencies: ["1.1"] });
+  writeFileSync(fixture.manifestPath, JSON.stringify(manifest), "utf8");
+
+  let releaseRequest: (() => void) | undefined;
+  let firstRequestStarted: (() => void) | undefined;
+  const started = new Promise<void>((resolve) => { firstRequestStarted = resolve; });
+  let invocations = 0;
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async () => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => ({
+        sessionId: `sdk-stop-${invocations + 1}`,
+        on: () => () => {},
+        sendAndWait: async () => {
+          invocations += 1;
+          if (invocations === 1) {
+            firstRequestStarted?.();
+            return await new Promise((resolve) => {
+              releaseRequest = () => resolve({ data: { content: "Task completed." } });
+            });
+          }
+          return { data: { content: "Task completed." } };
+        },
+      }),
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    autoCommit: false,
+  });
+  const inFlight = runEngine(options);
+  await started;
+  writeControl(options.controlPath, "stop");
+  releaseRequest?.();
+  const paused = await inFlight;
+
+  assert.equal(paused.status, "paused");
+  assert.equal(paused.tasks["1.1"]?.status, "complete");
+  assert.equal(paused.tasks["1.2"]?.status, "pending");
+  assert.equal(readControl(options.controlPath), null);
+
+  const resumed = await runEngine(options);
+  assert.equal(resumed.status, "complete");
+  assert.equal(resumed.tasks["1.1"]?.attempt, 1);
+  assert.equal(resumed.tasks["1.2"]?.status, "complete");
+});
+
+test("SDK replay retries only failed work and preserves completed task history", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;
+  const first = manifest.phases[0]!.tasks[0]!;
+  manifest.phases[0]!.tasks.push({
+    ...first,
+    id: "1.2",
+    title: "Second task",
+    description: "Second task",
+    dependencies: ["1.1"],
+    expectedOutputs: [],
+    validationCommands: [],
+    contract: undefined,
+  });
+  writeFileSync(fixture.manifestPath, JSON.stringify(manifest), "utf8");
+
+  let invocations = 0;
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const failingFactory: Factory = async () => {
+    invocations += 1;
+    const attempt = invocations;
+    return {
+      approveAll: () => ({ kind: "approve-once" }),
+      client: {
+        start: async () => {},
+        stop: async () => [],
+        forceStop: async () => {},
+        createSession: async () => ({
+          sessionId: `sdk-replay-${attempt}`,
+          on: () => () => {},
+          sendAndWait: async () => {
+            if (attempt === 2) throw new Error("temporary SDK transport failure");
+            return { data: { content: "Task completed." } };
+          },
+        }),
+      },
+    } as unknown as Awaited<ReturnType<Factory>>;
+  };
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(failingFactory), 10_000, {
+    autoCommit: false,
+  });
+  const failed = await runEngine(options);
+  assert.equal(failed.status, "failed");
+  assert.equal(failed.tasks["1.1"]?.status, "complete");
+  assert.equal(failed.tasks["1.2"]?.status, "failed");
+
+  const successfulFactory: Factory = async () => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => ({
+        sessionId: "sdk-replay-success",
+        on: () => () => {},
+        sendAndWait: async () => ({ data: { content: "Task completed." } }),
+      }),
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const replayed = await replayTask("1.2", {
+    ...options,
+    harness: new CopilotSdkAdapter(successfulFactory),
+  });
+
+  assert.equal(replayed.status, "complete");
+  assert.equal(replayed.tasks["1.1"]?.status, "complete");
+  assert.equal(replayed.tasks["1.1"]?.attempt, 1);
+  assert.equal(replayed.tasks["1.2"]?.status, "complete");
+  assert.deepEqual(replayed.tasks["1.2"]?.attemptHistory?.map((attempt) => attempt.outcome), ["failed", "passed"]);
+  assert.equal(invocations, 2);
+  const events = readFileSync(options.auditPath, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { action: string; taskId?: string });
+  assert.ok(events.some((event) => event.action === "task.failed" && event.taskId === "1.2"));
+  assert.ok(events.some((event) => event.action === "task.complete" && event.taskId === "1.2"));
 });
 
 test("human review pauses without dispatch and resumes only with task-bound evidence", async () => {

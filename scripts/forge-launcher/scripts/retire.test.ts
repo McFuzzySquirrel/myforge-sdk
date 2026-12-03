@@ -66,6 +66,26 @@ test("retire --apply installs the skill, runs the harness, and verifies", async 
   assert.ok(!fs.existsSync(path.join(repo, ".agents", "skills", "forge-retire-project")), "launcher must remove the temporary skill");
 });
 
+test("retire --apply rejects the Copilot SDK before installing the retirement skill", async () => {
+  const repo = makeRepo();
+  let runnerCalled = false;
+  const fakeRun = (async () => {
+    runnerCalled = true;
+    return { code: 1 };
+  }) as typeof runLogged;
+
+  const code = await runRetire({
+    repo,
+    apply: true,
+    env: { ...process.env, FORGE_RUN_WITH: "copilot-sdk" },
+    dependencies: { runLogged: fakeRun },
+  });
+
+  assert.equal(code, 1);
+  assert.equal(runnerCalled, false);
+  assert.ok(!fs.existsSync(path.join(repo, ".agents", "skills", "forge-retire-project")));
+});
+
 test("retire --apply refuses while the engine pid is alive", async () => {
   const repo = makeRepo();
   fs.mkdirSync(path.join(repo, "docs"), { recursive: true });

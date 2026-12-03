@@ -128,12 +128,15 @@ export function renderTerminal(container: HTMLElement): void {
   const mode = el("select", { "aria-label": "Session type" }, [
     el("option", { value: "harness" }, "Harness session"),
     el("option", { value: "authoring" }, "Interactive authoring"),
-    el("option", { value: "sdk-prd" }, "Experimental Copilot SDK PRD interview"),
+    el("option", { value: "sdk-prd" }, "Experimental Copilot SDK PRD interview (SDK default model)"),
   ]) as HTMLSelectElement;
   const target = el("select", { "aria-label": "Authoring session" }, [
     el("option", { value: "prd" }, "Author a Project brief"),
     el("option", { value: "idea" }, "Explore an Idea"),
     el("option", { value: "feature-prd" }, "Author a feature"),
+    el("option", { value: "team" }, "Generate agent team (Copilot SDK runner required)"),
+    el("option", { value: "skills" }, "Generate project skills (Copilot SDK runner required)"),
+    el("option", { value: "feature-increment-continue" }, "Continue feature increment (Copilot SDK runner required)"),
   ]) as HTMLSelectElement;
   const prompt = el("input", {
     type: "text",
@@ -199,10 +202,13 @@ export function renderTerminal(container: HTMLElement): void {
   mode.addEventListener("change", () => {
     authoringFields.hidden = mode.value !== "authoring";
     prompt.hidden = target.value !== "feature-prd" || mode.value !== "authoring";
-    externalButton.hidden = mode.value === "sdk-prd";
+    externalButton.hidden = mode.value === "sdk-prd"
+      || (mode.value === "authoring" && ["team", "skills", "feature-increment-continue"].includes(target.value));
   });
   target.addEventListener("change", () => {
     prompt.hidden = target.value !== "feature-prd" || mode.value !== "authoring";
+    externalButton.hidden = mode.value === "sdk-prd"
+      || (mode.value === "authoring" && ["team", "skills", "feature-increment-continue"].includes(target.value));
   });
 
   // Pre-select an authoring target when arriving from an authoring entry point
@@ -210,7 +216,8 @@ export function renderTerminal(container: HTMLElement): void {
   // Console or an external terminal without re-selecting it.
   const preselection = new URLSearchParams(location.hash.split("?")[1] ?? "");
   const preselectedTarget = preselection.get("authoring");
-  if (preselectedTarget === "idea" || preselectedTarget === "prd" || preselectedTarget === "feature-prd") {
+  if (preselectedTarget === "idea" || preselectedTarget === "prd" || preselectedTarget === "feature-prd"
+    || preselectedTarget === "team" || preselectedTarget === "skills" || preselectedTarget === "feature-increment-continue") {
     mode.value = "authoring";
     target.value = preselectedTarget;
     const preselectedPrompt = preselection.get("prompt");
@@ -218,6 +225,8 @@ export function renderTerminal(container: HTMLElement): void {
   }
   authoringFields.hidden = mode.value !== "authoring";
   prompt.hidden = target.value !== "feature-prd" || mode.value !== "authoring";
+  externalButton.hidden = mode.value === "sdk-prd"
+    || (mode.value === "authoring" && ["team", "skills", "feature-increment-continue"].includes(target.value));
   let startedAuthoringTarget: "idea" | "prd" | null = null;
   let startedRepoRoot: string | null = null;
 

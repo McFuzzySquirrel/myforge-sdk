@@ -1,8 +1,8 @@
 # PRD: MyForge Copilot SDK Alternative
 
-**Status:** Draft for operator review. Scope and defaults below are conservative
-requirements derived from the conversion plan and the accepted SDK proof; they
-are not evidence of full parity or production readiness.
+**Status:** Operator-reviewed implementation baseline. The reviewed scope and
+defaults are not evidence of full parity, verified platform support, or release
+readiness.
 
 ## 1. Overview
 
@@ -24,6 +24,7 @@ part of this scope.
 | Version | Date | Author | Changes |
 |---------|------|--------|---------|
 | 0.1 | 2026-12-03 | Copilot | Drafted SDK parity scope and linked feature contracts from the conversion plan and ADR-082. |
+| 0.2 | 2026-12-03 | Copilot | Recorded operator-approved parity, permission, platform-test, compatibility, model/usage, and distribution decisions. |
 
 ## 3. Goals and Non-Goals
 
@@ -46,6 +47,8 @@ part of this scope.
   projects and saved runs.
 - BYOK configuration, unverified model/cost reporting, or describing spawned
   process isolation as a security sandbox.
+- Publishing a separate SDK package or registry artifact as part of this
+  conversion.
 - Inferring full parity or production readiness from the existing one-task live
   proof.
 
@@ -82,7 +85,9 @@ part of this scope.
 The conversion extends the existing TypeScript/Node launcher and workflow
 engine, and the existing Console. It uses the repository's pinned bundled
 Copilot SDK runtime; runtime and native-platform support must be verified before
-being advertised.
+being advertised. The Phase 4 candidate clean-install/runtime matrix is Linux
+x64, Linux arm64, Windows x64, macOS x64, and macOS arm64; passing evidence is
+required before claiming support for any combination.
 
 ### 6.2 Project Structure
 
@@ -102,9 +107,11 @@ and are not hand-edited.
 | Engine reports usage where reliable provider evidence exists | Keep SDK usage explicitly unavailable until reliable evidence can be supplied | No new platform promise | No fabricated tokens, costs, or model substitution | Tests verify unavailable status until supported evidence exists | Invented cost estimates or unsupported usage fields |
 | Existing projects, settings, and completed runs | Preserve as-is while SDK paths are evaluated | Existing support is unchanged | No automatic migration or default change | Representative migration/resume checks and classic-harness regressions | Automatic conversion, destructive migration, and cutover |
 
-The runtime/platform row is a release constraint, not a claim that every OS or
-native runtime combination is currently supported. The exact support matrix
-must be recorded from clean-install tests before release.
+The runtime/platform row is a release constraint, not a claim that any OS or
+native runtime combination is currently supported. The candidate Phase 4
+matrix is Linux x64, Linux arm64, Windows x64, macOS x64, and macOS arm64. The
+exact supported matrix must be determined from clean-install tests before
+release.
 
 ## 7. Non-Functional Requirements
 
@@ -113,6 +120,7 @@ must be recorded from clean-install tests before release.
 | [SDK-C-01](#SDK-C-01) | Must |
 | [SDK-C-02](#SDK-C-02) | Must |
 | [SDK-C-06](#SDK-C-06) | Must |
+| [SDK-C-07](#SDK-C-07) | Must |
 
 ```forge-requirement
 {"id":"SDK-C-01","kind":"constraint","text":"Keep SDK paths opt-in during this conversion. Do not silently change existing harness defaults, supported project formats, saved settings, completed task IDs, or persisted run history; any later default change or migration requires a separate explicit decision and rollback path."}
@@ -124,6 +132,10 @@ must be recorded from clean-install tests before release.
 
 ```forge-requirement
 {"id":"SDK-C-06","kind":"constraint","text":"Do not claim SDK platform support until the pinned runtime and native dependencies pass clean-install and runtime checks on that OS/Node combination; publish the exact verified matrix and retain explicit unsupported-platform errors."}
+```
+
+```forge-requirement
+{"id":"SDK-C-07","kind":"constraint","text":"Keep SDK distribution within the MyForge source repository for this conversion; do not publish a separate SDK package or registry artifact. Any registry distribution requires a separate explicit decision."}
 ```
 
 ## 8. Security and Privacy
@@ -229,10 +241,9 @@ SDK Runtime Boundary
 
 | # | Question | Default Assumption |
 |---|----------|--------------------|
-| 1 | Which exact OS/native-runtime combinations pass the pinned SDK clean-install and execution checks? | Do not advertise a combination until the acceptance matrix records a passing result. |
-| 2 | Which stage-specific models and usage fields are exposed reliably by the pinned SDK? | Keep existing explicit unavailable/default behavior; unsupported explicit choices fail actionably and no usage/cost is fabricated. |
+| 1 | Which candidate OS/native-runtime combinations pass the pinned SDK clean-install and execution checks? | Test Linux x64, Linux arm64, Windows x64, macOS x64, and macOS arm64; do not advertise a combination until the acceptance matrix records a passing result. |
+| 2 | Which stage-specific models and usage fields are exposed reliably by the pinned SDK? | Expose only verified model features, fail explicitly on unsupported choices, and keep usage unavailable absent reliable evidence. |
 | 3 | Should SDK ever become a default, and what migration/rollback would be acceptable? | No; keep SDK opt-in and preserve existing settings and completed runs. |
-| 4 | Does product review approve the in-scope journey set and permission boundary in this draft? | This document remains draft until the operator explicitly reviews it. |
 
 ## Shared Stories
 

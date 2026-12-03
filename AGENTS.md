@@ -81,3 +81,19 @@ Issues and specs live as markdown files under `.scratch/`. See `docs/agents/issu
 ### Domain docs
 
 This is a single-context repository with a root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
+### SDK conversion execution evidence
+
+Before substantive SDK conversion work, consult `docs/sdk-conversion-plan.md`
+and the relevant `docs/sdk-conversion/` phase record. The roadmap owns overall
+status; update the phase checklist and evidence ledger with verified outcomes,
+limitations, and failed attempts. If a session-private execution journal and
+memory index are available, consult them for prior decisions and lessons, but
+verify current behavior against the roadmap and code. Do not copy private
+journal content into the repository.
+
+<!-- md-doc-search:begin -->
+## Documentation Lookup Protocol
+For large reference documents (>300 lines), use `search_docs` to locate relevant sections, then `read_doc_section` with the returned `file_path`, `start_line`, and `end_line`.
+For instruction files such as `AGENTS.md`, `SKILL.md`, and custom agent definitions, follow the normal instruction-loading process. Search may help locate them, but search results must not replace the full applicable instructions.
+<!-- md-doc-search:end -->

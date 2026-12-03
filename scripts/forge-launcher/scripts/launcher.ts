@@ -263,7 +263,11 @@ const RUNNER_DEBUG_ARGS: Partial<Record<AuthoringRunner, string[]>> = {
 };
 
 function hasGeneratedTeam(): boolean {
-  const agentsDir = harnessAgentsDir();
+  return hasGeneratedTeamInRepo(state.repoDir, harnessRootDir());
+}
+
+export function hasGeneratedTeamInRepo(repoDir: string, harnessRoot: string): boolean {
+  const agentsDir = path.join(repoDir, harnessRoot, "agents");
   if (!fs.existsSync(agentsDir)) return false;
   const excluded = new Set(["forge-team-builder.md", "project-orchestrator.md", "workflow-orchestrator.md"]);
   return fs
@@ -507,7 +511,11 @@ function autobuildCommand(): string {
 }
 
 function buildSkillsPrompt(): string {
-  return `/forge-build-project-skills Consume docs/SKILL-CANDIDATES.json. Use ${harnessRootDir()}/skills/ and ${harnessRootDir()}/agents/. ` +
+  return buildSkillsPromptForHarness(harnessRootDir());
+}
+
+export function buildSkillsPromptForHarness(harnessRoot: HarnessRoot): string {
+  return `/forge-build-project-skills Consume docs/SKILL-CANDIDATES.json. Use ${harnessRoot}/skills/ and ${harnessRoot}/agents/. ` +
     "Create or extend only planned skills, reuse unchanged packages, honor omit decisions, and run structural and per-axis review gates. " +
     "Do not regenerate the team, modify its ownership or handoff, compile a manifest, or start the build. Headless: proceed with authorized defaults.";
 }
@@ -636,6 +644,20 @@ export function requirementsAuthoringAllowed(
 function headlessEnvFor(stage: AuthoringStage | undefined, runner: AuthoringRunner, allowNonInteractiveRequirements?: (runner: AuthoringRunner) => boolean): NodeJS.ProcessEnv {
   if (stage === "prd" && !requirementsAuthoringAllowed(runner, allowNonInteractiveRequirements)) return {};
   return { FORGE_HEADLESS: "1" };
+}
+
+export async function validateSdkTeamAuthoring(repoDir: string): Promise<string[]> {
+  return withLauncherSession({ nonInteractive: true }, async () => {
+    setupStateForRepo(path.resolve(repoDir));
+    return validateAuthoringOutputs("team", "forge-build-agent-team", new Set(), { runner: "copilot-sdk" });
+  });
+}
+
+export async function validateSdkSkillAuthoring(repoDir: string): Promise<string[]> {
+  return withLauncherSession({ nonInteractive: true }, async () => {
+    setupStateForRepo(path.resolve(repoDir));
+    return validateAuthoringOutputs("skills", "forge-build-project-skills", new Set(), { runner: "copilot-sdk" });
+  });
 }
 
 /**
@@ -2056,11 +2078,16 @@ async function resumeTeamStep(opts: ResumeOptions): Promise<boolean> {
  * points at the interactive session instead; the caller (a headless job) then
  * fails rather than writing an unreviewed PRD.
  */
-function interactivePrdHandoff(repoDir: string, skill: "forge-build-prd"): number {
+function interactivePrdHandoff(repoDir: string, skill: "forge-build-prd", runner: AuthoringRunner): number {
   out("");
   fail("Requirements authoring is interactive (ADR-060); it is not run as a background job.");
-  info("Open an interactive session and answer the interview:");
-  command(`    ${skill} …`);
+  if (runner === "copilot-sdk") {
+    info("Start the supported interactive Copilot SDK PRD interview:");
+    command(`    forge-launcher sdk-prd --repo "${repoDir}"`);
+  } else {
+    info("Open an interactive session and answer the interview:");
+    command(`    ${skill} …`);
+  }
   out("");
   info("The Forge Console offers this directly as the primary action on the Overview card.");
   info("Then: forge-launcher resume");
@@ -2076,7 +2103,8 @@ async function runDraftPrdInternal(repoDir: string): Promise<number> {
     out("PRD already exists.");
     return 0;
   }
-  if (!requirementsAuthoringAllowed(headlessRunner(), state.options.dependencies?.allowNonInteractiveRequirements)) return interactivePrdHandoff(repoDir, "forge-build-prd");
+  const runner = headlessRunner();
+  if (!requirementsAuthoringAllowed(runner, state.options.dependencies?.allowNonInteractiveRequirements)) return interactivePrdHandoff(repoDir, "forge-build-prd", runner);
   out("Auto-drafting the PRD (offline stub runner) …");
   if (!await runSkillHeadless(prdAuthoringInvocation(), { nonInteractive: true })) return 1;
   if (state.options.dryRun) return 0;
@@ -2111,7 +2139,8 @@ async function runDraftExistingPrdInternal(repoDir: string): Promise<number> {
   setupStateForRepo(repoDir);
   const prior = readAuthoringState(repoDir).stages.prd;
   if (hasPrd() && (!prior || prior.status === "complete") && await existingPrdIsValid()) { out("PRD already exists."); return 0; }
-  if (!requirementsAuthoringAllowed(headlessRunner(), state.options.dependencies?.allowNonInteractiveRequirements)) return interactivePrdHandoff(repoDir, "forge-build-prd");
+  const runner = headlessRunner();
+  if (!requirementsAuthoringAllowed(runner, state.options.dependencies?.allowNonInteractiveRequirements)) return interactivePrdHandoff(repoDir, "forge-build-prd", runner);
   out("Authoring a project PRD from the existing repository (offline stub runner) …");
   if (!await runSkillHeadless(EXISTING_PROJECT_PRD_INVOCATION, { nonInteractive: true })) return 1;
   if (state.options.dryRun) return 0;
@@ -2147,10 +2176,15 @@ async function runFeaturePrdInternal(repoDir: string, featurePrompt?: string): P
   if (!featurePrompt.trim()) return 1;
   // ADR-060: a feature document is requirements, so it is authored in a session.
   // The stub runner is the sole non-interactive path (offline tests only).
-  if (!requirementsAuthoringAllowed(headlessRunner(), state.options.dependencies?.allowNonInteractiveRequirements)) {
+  const runner = headlessRunner();
+  if (!requirementsAuthoringAllowed(runner, state.options.dependencies?.allowNonInteractiveRequirements)) {
     recordFeatureIncrementHandoff(repoDir);
     authoringEvent("authoring.failed", { operation: "feature-prd", stage: "interactive-required" });
     out("");
+    if (runner === "copilot-sdk") {
+      fail("Copilot SDK feature authoring is not supported yet; no other runner was started.");
+      return 1;
+    }
     fail("Feature authoring is interactive (ADR-060); it is not run headlessly.");
     info("Open an interactive session and answer the interview:");
     command(`    /forge-build-feature-prd I want to add ${featurePrompt.trim()} to this project.`);

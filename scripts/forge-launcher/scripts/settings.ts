@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto";
 import { registryPath } from "./console/paths.ts";
 
 export type GlobalAuthoringStage = "prd" | "team" | "skills";
-export type GlobalRunner = "copilot" | "opencode" | "claude";
+export type GlobalRunner = "copilot" | "opencode" | "claude" | "copilot-sdk";
 
 export interface GlobalSettings {
   version: 1;
@@ -43,7 +43,7 @@ export interface GlobalSettings {
   };
 }
 
-const GLOBAL_RUNNERS = ["copilot", "opencode", "claude"] as const;
+const GLOBAL_RUNNERS = ["copilot", "opencode", "claude", "copilot-sdk"] as const;
 const GLOBAL_STAGES = ["prd", "team", "skills"] as const;
 const GLOBAL_HARNESSES = ["opencode", "github", "claude", "agents"] as const;
 
@@ -88,7 +88,7 @@ export function validateSettings(value: unknown): GlobalSettings {
     const out: NonNullable<GlobalSettings["authoring"]> = {};
     if (authoring.runner !== undefined) {
       if (typeof authoring.runner !== "string" || !(GLOBAL_RUNNERS as readonly string[]).includes(authoring.runner)) {
-        throw new Error("Invalid settings: authoring.runner must be copilot, opencode, or claude.");
+        throw new Error("Invalid settings: authoring.runner must be copilot, opencode, claude, or copilot-sdk.");
       }
       out.runner = authoring.runner as GlobalRunner;
     }

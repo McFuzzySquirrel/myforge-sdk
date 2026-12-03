@@ -3,7 +3,7 @@ import path from "node:path";
 import { runCommand } from "./format.ts";
 import { writeAuthoringJson, selectAuthoringModel, type AuthoringModels, type AuthoringStage, type ModelSource, type RunnerSource } from "./authoring-config.ts";
 
-export type AuthoringRunner = "copilot" | "opencode" | "claude" | "stub";
+export type AuthoringRunner = "copilot" | "opencode" | "claude" | "copilot-sdk" | "stub";
 export interface AuthoringInventoryModel {
   id: string;
   provider: string;
@@ -64,6 +64,7 @@ const RUNNER_PROVIDERS: Record<AuthoringRunner, string[]> = {
   copilot: ["copilot_cli", "copilot_subscription"],
   opencode: ["opencode_cli"],
   claude: ["claude_cli"],
+  "copilot-sdk": [],
   stub: ["stub"],
 };
 
@@ -198,7 +199,7 @@ export function parseClaudeModelOutput(text: string): string[] {
   return [];
 }
 
-const PROBE_ARGS: Record<Exclude<AuthoringRunner, "stub">, string[]> = {
+const PROBE_ARGS: Record<Exclude<AuthoringRunner, "stub" | "copilot-sdk">, string[]> = {
   copilot: ["-p", "/model list names only"],
   opencode: ["models"],
   // --bare skips hooks, plugin sync and auto-memory, which a metadata probe has no use for.
@@ -210,6 +211,9 @@ const defaultProbe: InventoryProbe = (runner, args, repo) => runCommand(runner, 
 /** Uses runner metadata only; Copilot's model list prompt does not make a generative call. */
 export async function refreshAuthoringInventory(repo: string, runner: AuthoringRunner, probe: InventoryProbe = defaultProbe): Promise<AuthoringInventory> {
   if (runner === "stub") return readAuthoringInventory(repo);
+  if (runner === "copilot-sdk") {
+    throw new Error("Copilot SDK does not expose a verified authoring model inventory; explicit model selection is unsupported.");
+  }
   const args = PROBE_ARGS[runner];
   const result = await probe(runner, args, repo);
   if (result.code !== 0) throw new Error(`${runner} model discovery failed (${result.code}): ${result.stderr.trim() || result.stdout.trim()}`);
@@ -245,6 +249,12 @@ export async function resolveAuthoringModel(
   overrides: AuthoringModels = {}, env: NodeJS.ProcessEnv = process.env, probe?: InventoryProbe,
 ): Promise<AuthoringInvocation> {
   const selection = selectAuthoringModel(repo, stage, overrides, env);
+  if (runner === "copilot-sdk") {
+    if (selection.requestedModel) {
+      throw new Error(`Explicit ${stage} model "${selection.requestedModel}" is unsupported for Copilot SDK; clear the model override or select a classic runner.`);
+    }
+    return { runner, ...selection };
+  }
   if (!selection.requestedModel) return { runner, ...selection };
   let inventory = readAuthoringInventory(repo);
   let compatible = inventoryForRunner(inventory, runner);
@@ -288,6 +298,8 @@ export function authoringArgv(invocation: AuthoringInvocation, _repo: string, me
       return ["-p", message, "--yolo", ...model, ...extra];
     case "claude":
       return ["-p", message, "--permission-mode", "bypassPermissions", ...model, ...extra];
+    case "copilot-sdk":
+      throw new Error("Copilot SDK authoring cannot run through a headless CLI; use `forge-launcher sdk-prd` for the supported interactive PRD journey.");
     default:
       // opencode, and stub which never reaches a real spawn.
       //
@@ -326,6 +338,8 @@ export function interactiveAuthoringArgv(
   switch (runner) {
     case "copilot": return ["-i", message, "--yolo", ...modelArgs];
     case "claude": return [...modelArgs, message];
+    case "copilot-sdk":
+      throw new Error("Copilot SDK supports the dedicated interactive PRD journey only; select a classic runner for this authoring target.");
     default: return ["mini", "--prompt", message, ...modelArgs];
   }
 }

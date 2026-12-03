@@ -25,12 +25,12 @@
     "@microsoft/copilot-sdk": "2.0.5",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.0.7",
     "gray-matter": "^4.0.3",
     "node-pty": "^1.1.0",
     "semver": "^7.8.5",
     "tsx": "^4.23.13",
-    "ws": "^8.22.0"
+    "ws": "^8.22.3"
   },
   "overrides": {
     "argparse": "2.0.1"

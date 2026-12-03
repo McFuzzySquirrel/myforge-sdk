@@ -103,10 +103,10 @@ manual opening. Headless and CI workflows do not require it.
 
 ```bash
 forge-launcher [--non-interactive] [--headless] [--draft] [--dry-run] [--debug]
-                              [--runner <copilot|opencode|claude|inherit>]
+                              [--runner <copilot|opencode|claude|copilot-sdk|inherit>]
 forge-launcher bootstrap [TARGET_DIR] [--harness agents|github|claude|opencode] [--force]
 forge-launcher bootstrap [TARGET_DIR] ... [--init-git]
-                              [--runner <copilot|opencode|claude|inherit>]
+                              [--runner <copilot|opencode|claude|copilot-sdk|inherit>]
 forge-launcher engine-run [--repo <path>] [--harness <h>] [--concurrency <n>]
                               [--task-timeout-ms <ms>] [--yes] [--dry-run]
                               [--session-scope <task|phase>]
@@ -117,6 +117,12 @@ forge-launcher resume [--repo <path>] [--non-interactive] [--dry-run]
 forge-launcher console [--repo <path>] [--port <n>] [--external-origin <https-origin>] [--no-open]
 forge-launcher draft-prd --repo <path> [model flags]
 forge-launcher draft-existing-prd --repo <path> [model flags]
+forge-launcher sdk-idea [--repo <path>] [--prd-model <id|inherit>]
+forge-launcher sdk-prd [--repo <path>] [--prd-model <id|inherit>]
+forge-launcher sdk-feature-prd --prompt "Describe the feature" [--repo <path>] [--prd-model <id|inherit>]
+forge-launcher sdk-team [--repo <path>] [--team-model <id|inherit>]
+forge-launcher sdk-skills [--repo <path>] [--skills-model <id|inherit>]
+forge-launcher sdk-resume --session-id <id> [--repo <path>]
 forge-launcher draft-team --repo <path> [model flags]
 forge-launcher feature-prd --repo <path> --prompt "Describe the feature"
 forge-launcher feature-increment --repo <path> --prompt "Describe the increment"
@@ -128,7 +134,7 @@ forge-launcher draft-skills [--repo <path>] [--prd-model <id|inherit>]
                               [--team-model <id|inherit>] [--skills-model <id|inherit>]
 forge-launcher authoring-config [--repo <path>] [--prd-model <id|inherit>]
                               [--team-model <id|inherit>] [--skills-model <id|inherit>]
-                              [--runner <copilot|opencode|claude|inherit>]
+                              [--runner <copilot|opencode|claude|copilot-sdk|inherit>]
 forge-launcher authoring-models --repo <path>
                               --runner <copilot|opencode|claude> [--refresh]
 ```
@@ -139,13 +145,15 @@ forge-launcher authoring-models --repo <path>
   copied agents and skills. Defaults to `agents`.
 - `--force` - overwrite existing Forge files instead of prompting.
 - `--init-git` - run `git init` when the target is not a repository yet.
-- `--runner copilot|opencode|claude|inherit` - the authoring runner the
+- `--runner copilot|opencode|claude|copilot-sdk|inherit` - the authoring runner the
   repository should use. The choice is saved into the new repository's
   `docs/authoring-config.json`, so later authoring runs pick it up without the
   flag. `inherit` means the same as omitting the flag: the repository keeps
   taking its runner from the harness. A repository whose existing
   `docs/authoring-config.json` cannot be read is still bootstrapped; the run
-  warns that the runner was not saved.
+  warns that the runner was not saved. `copilot-sdk` is opt-in and supports
+  interactive PRD and feature-PRD interviews; unsupported journeys fail
+  explicitly rather than switching runners.
 
 #### Install locally before publishing
 
@@ -252,7 +260,7 @@ The authoring pipeline has three model-selectable stages: `prd`, `team`, and
 ```
 
 The top-level `runner` is optional and pins the authoring runner for the
-project: `copilot`, `opencode`, or `claude`. Omit it, or set it to
+project: `copilot`, `opencode`, `claude`, or the opt-in `copilot-sdk`. Omit it, or set it to
 `"inherit"`, to keep the harness rule: `copilot` for a GitHub harness and
 `opencode` otherwise, including for the Claude harness. `version` stays `1`,
 so older readers simply ignore the key.
@@ -275,6 +283,39 @@ sources decided it. Only `FORGE_RUN_WITH` may name the offline `stub` runner;
 also an offline lock rather than a preference: it wins over every other source,
 including `--runner`, so an offline run never spawns a real runner.
 
+`copilot-sdk` supports interactive idea exploration through `forge-launcher
+sdk-idea` and the Console Terminal, writing `docs/IDEA.md` only after explicit
+confirmation and keeping the root `IDEA.md` compatibility copy identical.
+It supports PRD authoring through `forge-launcher sdk-prd`, feature-PRD
+authoring through `forge-launcher sdk-feature-prd --prompt <text>` or the
+Console Terminal, and interactive agent-team generation through
+`forge-launcher sdk-team` and project-skill generation through
+`forge-launcher sdk-skills`. Team generation validates the existing PRD and
+generated handoff; skill generation requires a current team stage, validates
+generated packages, records stage state, and refuses changes to protected
+inputs, unrelated packages, or compiler/engine-owned artifacts. Team and
+skills authoring are also available as Console Terminal targets when the
+Copilot SDK runner is selected; other runner selections fail explicitly.
+SDK PRD and feature-PRD authoring reject completion if saved runner settings,
+the existing Idea/source files, agent/skill content, or execution state changed
+during the interview; canonical PRD validation still runs before readiness is
+recorded.
+SDK feature-increment continuation is available through the Console Overview
+or `forge-launcher sdk-feature-increment-continue`; it requires an existing
+PRD and generated team, validates the feature, runs team and skills interviews,
+and compiles the manifest without starting the engine. Review the manifest and
+changed tasks before execution. SDK interviews print a session ID that can be
+resumed with `forge-launcher sdk-resume --session-id <id> [--repo <path>]`.
+Resume does not replay pending tool work or repair a damaged transcript. It
+resumes the conversation only: it does not validate artifacts or mark the
+authoring stage complete. Review changed files and run the relevant validation
+before relying on them. The SDK does not expose a verified authoring-model
+inventory; configured PRD, team, or skills model overrides therefore fail
+explicitly instead of being ignored, and an unconfigured session uses the SDK
+default model. Other unsupported authoring journeys never
+fall back to a classic runner. `authoring-models` remains a classic-runner
+inventory command.
+
 The separate project-skill stage consumes `docs/SKILL-CANDIDATES.json` and
 records its result in `docs/authoring-state.json`. Each stage records status,
 input fingerprints, outputs, timestamps, errors, and invocation provenance
@@ -283,9 +324,9 @@ A valid
 `no-skills-required` outcome is successful; a missing or failed stage is not.
 The team-to-skills candidate handoff is immutable for the receiving stage:
 missing required handoff data fails closed, while an empty or all-`omit`
-candidate set is a valid explicit no-skills result. Authoring cannot write or
-replace compiler- or engine-owned artifacts such as the execution manifest and
-workflow progress.
+candidate set is a valid explicit no-skills result that completes without
+starting the SDK runtime. Authoring cannot write or replace compiler- or
+engine-owned artifacts such as the execution manifest and workflow progress.
 Authoring readiness is an active-stage transaction gate: legacy projects with
 no authoring markers remain eligible, but readiness must still be combined with
 the real PRD, team, and manifest prerequisites. Harness-root selection uses the
@@ -315,8 +356,8 @@ override and resume runner inheritance. `authoring-models` refreshes or reads
 the runner inventory; explicit selections are checked against that inventory
 and fail clearly when unavailable or incompatible.
 The main `forge-launcher` invocation accepts
-`--runner <copilot|opencode|claude|inherit>` for that run, and
-`forge-launcher authoring-config --runner <copilot|opencode|claude|inherit>`
+`--runner <copilot|opencode|claude|copilot-sdk|inherit>` for that run, and
+`forge-launcher authoring-config --runner <copilot|opencode|claude|copilot-sdk|inherit>`
 saves the choice, where `inherit` removes the key. `authoring-models --runner`
 is unchanged and per-invocation: it names the runner whose inventory to read
 or refresh for that call only.
@@ -1089,7 +1130,7 @@ reflect the running build (monitor + resume) rather than the manual
 | `FORGE_RESEARCH_FILES` | 6 | Comma-separated list of paths to research/seed documents copied to `docs/research/`. Each path accepts relative, `~`/`~/...`, and `$VAR`/`${VAR}` forms |
 | `FORGE_YN_DEFAULT` | 3, 7 | Default answer for yes/no prompts (`y` or `n`) |
 | `FORGE_AUTO_DRAFT` | 8 | `1` to run team → project skills → native manifest compilation non-interactively. Never authors the PRD. |
-| `FORGE_RUN_WITH` | 8 | Authoring runner: `opencode`, `copilot`, `claude`, or `stub`. Outranks the `runner` saved in `docs/authoring-config.json`; only the `--runner` flag outranks it. With none of those set, the default is `copilot` for the GitHub harness, `opencode` otherwise, including for the Claude harness, except that when the inherited runner's CLI is not installed and the harness's own CLI is, the harness's CLI is used; explicit selections are never substituted. `stub` is environment-only and runs offline fixtures - it is an offline lock that even `--runner` cannot override; combine with `FORGE_STUB_NOOP=1` to test failure diagnostics |
+| `FORGE_RUN_WITH` | 8 | Authoring runner: `opencode`, `copilot`, `claude`, `copilot-sdk`, or `stub`. Outranks the `runner` saved in `docs/authoring-config.json`; only the `--runner` flag outranks it. With none of those set, the default is `copilot` for the GitHub harness, `opencode` otherwise, including for the Claude harness, except that when the inherited runner's CLI is not installed and the harness's own CLI is, the harness's CLI is used; explicit selections are never substituted. `copilot-sdk` is experimental and supports interactive PRD and feature-PRD authoring; unsupported journeys and configured PRD models fail explicitly. `stub` is environment-only and runs offline fixtures - it is an offline lock that even `--runner` cannot override; combine with `FORGE_STUB_NOOP=1` to test failure diagnostics |
 | `FORGE_STUB_NOOP` | 8 | `1` makes the stub skill runner (`FORGE_RUN_WITH=stub`) write nothing, exercising the auto-draft failure diagnostics |
 | `FORGE_LAUNCHER_DEBUG` | 8 | `1` (or the `--debug` flag) prints the skill-run log tail after every headless skill run; also passes `--print-logs` to `opencode` |
  | `FORGE_ENGINE_CONCURRENCY` | 8 | Max concurrent engine tasks (default `1` = sequential); above `1` the engine needs a clean working tree and runs each task in its own git worktree, and keep-alive falls back to a cold start per task |

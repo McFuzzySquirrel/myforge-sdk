@@ -41,7 +41,7 @@ test("saveSettings round-trips through loadSettings", (t) => {
   withFreshHome(t);
   const settings: GlobalSettings = {
     version: 1,
-    authoring: { runner: "claude", models: { prd: "opus" } },
+    authoring: { runner: "copilot-sdk", models: { prd: "opus" } },
     execution: { concurrency: 3, autoCommit: false, logHarnessActivity: true },
     harness: "github",
     ui: { theme: "dark", boardMode: "gantt" },
@@ -93,10 +93,10 @@ test("authoring model system default is consulted after the project value", () =
 });
 
 test("authoring runner system default is consulted after the project value", () => {
-  const global: GlobalSettings = { version: 1, authoring: { runner: "claude" } };
+  const global: GlobalSettings = { version: 1, authoring: { runner: "copilot-sdk" } };
   assert.deepEqual(
     selectAuthoringRunner("", ".github", {}, {}, global),
-    { runner: "claude", source: "system" },
+    { runner: "copilot-sdk", source: "system" },
   );
   // FORGE_RUN_WITH (environment) still beats the system default.
   assert.deepEqual(

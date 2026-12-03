@@ -8,8 +8,17 @@ import { continueFeatureIncrement, runCompileManifest, runDraftExistingPrd, runD
 import { runRetire } from "./retire.ts";
 import { REDERIVE_STEPS, type RederiveStepId } from "./rederive-state.ts";
 import { AUTHORING_STAGES, isRunnerChoice, loadAuthoringConfig, saveAuthoringConfig, type AuthoringModels, type AuthoringOptions, type AuthoringRunnerChoice } from "./authoring-config.ts";
-import { readAuthoringInventory, refreshAuthoringInventory } from "./authoring-inventory.ts";
+import { readAuthoringInventory, refreshAuthoringInventory, resolveAuthoringModel } from "./authoring-inventory.ts";
 import { detectRepoRoot } from "./paths.ts";
+import {
+  runSdkFeatureIncrementContinue,
+  runSdkFeaturePrdAuthoring,
+  runSdkIdeaAuthoring,
+  runSdkPrdAuthoring,
+  runSdkResumeAuthoring,
+  runSdkSkillsAuthoring,
+  runSdkTeamAuthoring,
+} from "./console/sdk-authoring-cli.ts";
 import { PromptCancelled, prompts } from "./prompts.ts";
 import { checkForUpdate, printUpdateNotice } from "./update-check.ts";
 
@@ -37,11 +46,18 @@ Usage:
   forge-launcher draft-team [--repo <path>]     # headless: PRD → agent team
   forge-launcher draft-skills [--repo <path>]   # headless: skill candidates → project skills
   forge-launcher authoring-config [--repo <path>] [--prd-model <id|inherit>] [--team-model <id|inherit>] [--skills-model <id|inherit>]
-                                  [--runner <copilot|opencode|claude|inherit>]
+                                  [--runner <copilot|opencode|claude|copilot-sdk|inherit>]
   forge-launcher authoring-models [--repo <path>] [--runner copilot|opencode|claude] [--refresh]
   forge-launcher feature-prd [--repo <path>] [--prompt <text>] # author in docs/features/
   forge-launcher feature-increment [--repo <path>] [--prompt <text>] [--run] # author, update team, compile, optionally run
   forge-launcher feature-increment-continue [--repo <path>] # update team and compile after interactive feature authoring
+  forge-launcher sdk-prd [--repo <path>]       # experimental interactive Copilot SDK PRD interview
+  forge-launcher sdk-idea [--repo <path>]      # experimental interactive Copilot SDK idea exploration
+  forge-launcher sdk-feature-prd --prompt <text> [--repo <path>] # experimental SDK feature authoring
+  forge-launcher sdk-team [--repo <path>]       # experimental interactive Copilot SDK team generation
+  forge-launcher sdk-skills [--repo <path>]     # experimental interactive Copilot SDK project-skill generation
+  forge-launcher sdk-feature-increment-continue [--repo <path>] # interactive SDK team/skills, then compile manifest
+  forge-launcher sdk-resume --session-id <id> [--repo <path>] # resume an interrupted SDK authoring session
   forge-launcher compile-manifest [--repo <path>]  # headless: team → execution manifest
   forge-launcher rederive [--repo <path>] [--from team|skills|manifest]
                                 # headless chain: team → project skills → manifest
@@ -53,8 +69,9 @@ Launcher options:
   --prd-model <id|inherit>     Select the PRD authoring model.
   --team-model <id|inherit>    Select the team authoring model.
   --skills-model <id|inherit>  Select the skills authoring model.
-  --runner <copilot|opencode|claude|inherit>
+  --runner <copilot|opencode|claude|copilot-sdk|inherit>
                       Select the authoring runner (inherit uses the harness rule).
+                      copilot-sdk is experimental and supports interactive PRD, feature-PRD, team, and project-skill authoring.
   --non-interactive   Skip all interactive prompts (requires env vars; see docs/forge-launcher.md).
   --headless          Drive the queued skill directly from the terminal via
                       'opencode run --auto' or 'copilot -p --yolo' instead of opening a CLI.
@@ -116,11 +133,11 @@ async function main(): Promise<number> {
     const argument = input[i]!;
     if (argument === "--runner") {
       const value = input[++i];
-      if (!value || value.startsWith("--")) throw new Error("--runner requires copilot, opencode, claude, or inherit.");
+      if (!value || value.startsWith("--")) throw new Error("--runner requires copilot, opencode, claude, copilot-sdk, or inherit.");
       // Rejected here so an unusable runner fails before any repo is created.
       const trimmed = value.trim();
       if (trimmed !== "inherit" && !isRunnerChoice(trimmed)) {
-        throw new Error(`Unsupported authoring runner: ${value}. Use copilot, opencode, claude, or inherit.`);
+        throw new Error(`Unsupported authoring runner: ${value}. Use copilot, opencode, claude, copilot-sdk, or inherit.`);
       }
       requestedRunner = value;
       continue;
@@ -132,6 +149,154 @@ async function main(): Promise<number> {
     models[stage] = value;
   }
   const authoringOptions: AuthoringOptions = { models, ...(requestedRunner !== undefined ? { runner: requestedRunner } : {}) };
+
+  if (args[0] === "sdk-idea") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-idea only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-idea [--repo <path>] [--prd-model <id|inherit>]  # interactive; SDK default model\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    await resolveAuthoringModel(repo, "prd", "copilot-sdk", models);
+    await runSdkIdeaAuthoring(repo);
+    return 0;
+  }
+
+  if (args[0] === "sdk-prd") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-prd only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-prd [--repo <path>] [--prd-model <id|inherit>]  # interactive; SDK default model\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    await resolveAuthoringModel(repo, "prd", "copilot-sdk", models);
+    await runSdkPrdAuthoring(repo);
+    return 0;
+  }
+
+  if (args[0] === "sdk-feature-prd") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-feature-prd only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    let featurePrompt: string | undefined;
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "--prompt") {
+        const value = args[++i];
+        if (!value) throw new Error("--prompt requires a feature description.");
+        featurePrompt = value;
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-feature-prd --prompt <text> [--repo <path>] [--prd-model <id|inherit>]  # interactive; SDK default model\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    if (!featurePrompt?.trim()) throw new Error("sdk-feature-prd requires --prompt <text>.");
+    await resolveAuthoringModel(repo, "prd", "copilot-sdk", models);
+    await runSdkFeaturePrdAuthoring(featurePrompt, repo);
+    return 0;
+  }
+
+  if (args[0] === "sdk-team") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-team only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-team [--repo <path>] [--team-model <id|inherit>]  # interactive; SDK default model\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    await runSdkTeamAuthoring(repo, models);
+    return 0;
+  }
+
+  if (args[0] === "sdk-skills") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-skills only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-skills [--repo <path>] [--skills-model <id|inherit>]  # interactive; SDK default model\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    await runSdkSkillsAuthoring(repo, models);
+    return 0;
+  }
+
+  if (args[0] === "sdk-feature-increment-continue") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-feature-increment-continue only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-feature-increment-continue [--repo <path>]  # interactive SDK team/skills, then compile the manifest\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    await runSdkFeatureIncrementContinue(repo);
+    return 0;
+  }
+
+  if (args[0] === "sdk-resume") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-resume only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    let sessionId: string | undefined;
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "--session-id") {
+        const value = args[++i];
+        if (!value) throw new Error("--session-id requires an ID.");
+        sessionId = value;
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-resume --session-id <id> [--repo <path>]  # resume an interrupted SDK authoring session\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    if (!sessionId?.trim()) throw new Error("sdk-resume requires --session-id <id>.");
+    await runSdkResumeAuthoring(sessionId, repo);
+    return 0;
+  }
 
   if (args[0] === "authoring-config" || args[0] === "authoring-models") {
     let repo = detectRepoRoot();
@@ -146,6 +311,9 @@ async function main(): Promise<number> {
     }
     if (args[0] === "authoring-models") {
       // Per-invocation inventory listing: this axis never inherits.
+      if (requestedRunner === "copilot-sdk") {
+        throw new Error("Copilot SDK does not expose a verified authoring model inventory; use a classic runner for authoring-models.");
+      }
       if (requestedRunner !== undefined && !isRunnerChoice(requestedRunner)) {
         throw new Error("--runner requires copilot, opencode, or claude.");
       }
@@ -159,7 +327,7 @@ async function main(): Promise<number> {
       }
       if (requestedRunner === "inherit") delete config.runner;
       else if (requestedRunner !== undefined) {
-        if (!isRunnerChoice(requestedRunner)) throw new Error("--runner requires copilot, opencode, claude, or inherit.");
+        if (!isRunnerChoice(requestedRunner)) throw new Error("--runner requires copilot, opencode, claude, copilot-sdk, or inherit.");
         config.runner = requestedRunner;
       }
       const changed = Object.keys(models).length > 0 || requestedRunner !== undefined;

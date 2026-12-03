@@ -50,11 +50,11 @@ evidence before release, and make any cutover a separate explicit decision.
 ```
 
 ```forge-requirement
-{"id":"SDKREL-FR-02","kind":"requirement","text":"Repeat agreed migration/resume cases against a representative existing project; verify classic harnesses and defaults remain usable; test only the Node/OS/native-runtime matrix actually supported and package installation from a clean checkout."}
+{"id":"SDKREL-FR-02","kind":"requirement","text":"Run reviewed existing-project compatibility and resume scenarios against a representative project; verify settings, completed task IDs, and history remain preserved without automatic migration. Verify classic harnesses and defaults remain usable; test the candidate Node/OS/native-runtime matrix and package installation from a clean checkout, and claim support only for passing combinations."}
 ```
 
 ```forge-requirement
-{"id":"SDKREL-FR-03","kind":"requirement","text":"Document supported and experimental features, SDK prerequisites, migration/rollback guidance, and known limitations. Keep SDK opt-in unless the operator separately approves a default change; do not remove classic harnesses or silently migrate projects."}
+{"id":"SDKREL-FR-03","kind":"requirement","text":"Document supported and experimental features, SDK prerequisites, migration/rollback guidance, and known limitations. Keep SDK opt-in unless the operator separately approves a default change; do not remove classic harnesses or silently migrate projects. Keep distribution within the MyForge source repository; registry distribution requires a separate explicit decision."}
 ```
 
 ## 4. UI / Interaction Design
@@ -96,7 +96,7 @@ migration and rollback design; it is not part of this feature.
     ],
     "constraints": [],
     "constraintRefs": ["docs/PRD.md#SDK-C-02", "docs/PRD.md#SDK-C-05", "docs/PRD.md#SDK-C-06"],
-    "references": ["docs/PRD.md", "docs/sdk-conversion-plan.md#4. End-to-end and platform acceptance", "docs/testing-guide.md"]
+    "references": ["docs/PRD.md", "docs/sdk-conversion-plan.md#4. End-to-end and platform acceptance", "docs/sdk-conversion/phase-4-execution-guide.md", "docs/testing-guide.md"]
   }
 }
 ```
@@ -105,7 +105,7 @@ migration and rollback design; it is not part of this feature.
 {
   "id": "SDKREL-COMPATIBILITY",
   "title": "Verify SDK platform and project compatibility",
-  "description": "Run the supported Node/OS/native-runtime matrix from clean installation and repeat the agreed migration/resume cases on a representative existing project. Keep classic harnesses and defaults usable. Record exact results and do not rewrite history or migrate settings.",
+  "description": "Run the candidate Node/OS/native-runtime matrix from clean installation and repeat the reviewed existing-project compatibility and resume cases on a representative project. Keep classic harnesses and defaults usable. Record exact results, claim only passing combinations, and do not rewrite history or migrate settings.",
   "ownerAgent": "sdk-release-engineer",
   "dependencies": ["SDKREL-ACCEPTANCE"],
   "expectedOutputs": ["docs/sdk-release-evidence.md"],
@@ -122,6 +122,7 @@ migration and rollback design; it is not part of this feature.
     "acceptanceCriteria": [
       "The release evidence lists every tested Node/OS/native-runtime combination and does not claim support for untested combinations.",
       "Existing-project migration/resume checks preserve completed task IDs, settings, and history.",
+      "No automatic migration is introduced; any migration requires a separate explicit decision.",
       "Classic harness and default regression tests pass."
     ],
     "constraints": [],
@@ -137,7 +138,7 @@ migration and rollback design; it is not part of this feature.
 {
   "id": "SDKREL-REVIEW",
   "title": "Review SDK release readiness",
-  "description": "Review docs/sdk-release-evidence.md against the parity matrix and open questions. Confirm that every advertised journey/platform is supported by evidence, limitations and permission boundaries are clear, classic defaults remain intact, and no secret or sensitive project content is included. Record the decision and any blockers in the review notes; do not approve a default change as part of this task.",
+  "description": "Review docs/sdk-release-evidence.md against the parity matrix and open questions. Confirm that every advertised journey/platform is supported by evidence, limitations and permission boundaries are clear, distribution remains source-repository-only, classic defaults remain intact, and no secret or sensitive project content is included. Record the decision and any blockers in the review notes; do not approve a default change as part of this task.",
   "dependencies": ["SDKREL-COMPATIBILITY"],
   "expectedOutputs": [],
   "validationCommands": [],
@@ -148,11 +149,11 @@ migration and rollback design; it is not part of this feature.
     "requirementRefs": ["docs/features/sdk-acceptance-release.md#SDKREL-FR-03"],
     "acceptanceCriteria": [
       "The reviewer inspects the complete acceptance evidence and records the release decision and any unresolved blocker.",
-      "The reviewer confirms that SDK remains opt-in and no classic harness or existing-project compatibility is silently removed.",
+      "The reviewer confirms that SDK remains opt-in, distribution remains source-repository-only, and no classic harness or existing-project compatibility is silently removed.",
       "The review notes contain no credentials or sensitive project content."
     ],
     "constraints": [],
-    "constraintRefs": ["docs/PRD.md#SDK-C-01", "docs/PRD.md#SDK-C-05", "docs/PRD.md#SDK-C-06"],
+    "constraintRefs": ["docs/PRD.md#SDK-C-01", "docs/PRD.md#SDK-C-05", "docs/PRD.md#SDK-C-06", "docs/PRD.md#SDK-C-07"],
     "references": ["docs/sdk-release-evidence.md", "docs/PRD.md#14. Features", "docs/sdk-conversion-plan.md#5. Release and decide cutover"],
     "reviewFile": "docs/reviews/sdk-release.json"
   }
@@ -163,7 +164,7 @@ migration and rollback design; it is not part of this feature.
 {
   "id": "SDKREL-DOCUMENTATION",
   "title": "Document the approved SDK release scope",
-  "description": "After human release review passes, update the README, launcher and Console guides, SDK prerequisites, workflow documentation, migration/rollback instructions, and changelog to match only the approved and tested scope. Distinguish experimental from supported behavior and preserve the classic project's historical record.",
+  "description": "After human release review passes, update the README, launcher and Console guides, SDK prerequisites, workflow documentation, migration/rollback instructions, and changelog to match only the approved and tested scope. Keep distribution source-repository-only unless a separate decision approves registry distribution. Distinguish experimental from supported behavior and preserve the classic project's historical record.",
   "ownerAgent": "sdk-release-engineer",
   "dependencies": ["SDKREL-REVIEW"],
   "expectedOutputs": [
@@ -184,10 +185,11 @@ migration and rollback design; it is not part of this feature.
     "acceptanceCriteria": [
       "Documentation matches reviewed evidence and states the exact supported runtime/platform and journey scope.",
       "Prerequisites, limitations, classic-path compatibility, and migration/rollback guidance are consistent across changed documents.",
+      "No separate SDK package or registry artifact is published without a separate explicit decision.",
       "The README Latest line matches the new top changelog entry; no default change or compatibility removal is documented unless separately approved."
     ],
     "constraints": [],
-    "constraintRefs": ["docs/PRD.md#SDK-C-01", "docs/PRD.md#SDK-C-06"],
+    "constraintRefs": ["docs/PRD.md#SDK-C-01", "docs/PRD.md#SDK-C-06", "docs/PRD.md#SDK-C-07"],
     "references": ["docs/documentation-map.md", "docs/sdk-release-evidence.md", "docs/sdk-conversion-plan.md#5. Release and decide cutover"]
   }
 }

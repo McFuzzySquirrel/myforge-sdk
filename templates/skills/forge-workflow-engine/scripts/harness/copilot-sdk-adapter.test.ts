@@ -3,25 +3,16 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import test from "node:test";
+import type { CreateSessionOptions } from "@microsoft/copilot-sdk";
 import type { AgentDescriptor, ManifestTask } from "../types.ts";
 import { prepareTaskRequest } from "../request.ts";
 import { tempDir } from "../test-support.ts";
-import { CopilotSdkAdapter, sdkRuntimeEnvironment } from "./copilot-sdk-adapter.ts";
+import { CopilotSdkAdapter } from "./copilot-sdk-adapter.ts";
+import { sdkRuntimeEnvironment, UnsupportedSdkRuntimeError } from "../sdk-runtime-env.ts";
 import { runEngine } from "../engine.ts";
 import type { ExecutionManifest } from "../types.ts";
 
 type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
-
-test("SDK runtime uses the pinned bundle instead of an inherited CLI path", () => {
-  const environment = sdkRuntimeEnvironment("/project", {
-    COPILOT_CLI_PATH: "/custom/copilot",
-    COPILOT_TOKEN: "preserved",
-  });
-
-  assert.equal(environment.COPILOT_CLI_PATH, undefined);
-  assert.equal(environment.COPILOT_TOKEN, "preserved");
-  assert.equal(environment.PWD, "/project");
-});
 
 function fixture(t: import("node:test").TestContext) {
   const root = tempDir(t, "forge-sdk-");
@@ -37,30 +28,58 @@ function fixture(t: import("node:test").TestContext) {
   return { root, request: prepareTaskRequest({ agent, task, repoRoot: root, timeoutMs: 2000 }) };
 }
 
-function fake(root: string, options: { hang?: boolean } = {}) {
+function fake(root: string, options: {
+  hang?: boolean;
+  delayStart?: number;
+  delaySession?: number;
+  onCreateStarted?: () => void;
+  startError?: Error;
+  sessionError?: string;
+  stopErrors?: Error[];
+} = {}) {
   const calls: string[] = [];
   let config: Record<string, unknown> | undefined;
   let prompt = "";
+  let releaseHang: (() => void) | undefined;
+  const approveAll: NonNullable<CreateSessionOptions["permissions"]>["onRequest"] = () => ({ kind: "approve-once" });
   const session = {
     sessionId: "session-1",
-    on: () => () => {},
-    abort: async () => { calls.push("abort"); },
+    on: (_event: string, handler: (event: { data: { message: string } }) => void) => {
+      if (options.sessionError) handler({ data: { message: options.sessionError } });
+      return () => {};
+    },
+    abort: async () => { calls.push("abort"); releaseHang?.(); },
     sendAndWait: async (value: { prompt: string }) => {
       prompt = value.prompt;
-      if (options.hang) return new Promise(() => {});
+      if (options.hang) return new Promise((_, reject) => {
+        releaseHang = () => reject(new Error("aborted"));
+      });
       writeFileSync(join(root, "result.txt"), "done");
       return { data: { content: "Task completed" } };
     },
   };
   const client = {
-    start: async () => { calls.push("start"); },
-    stop: async () => { calls.push("stop"); return []; },
+    start: async () => {
+      calls.push("start");
+      if (options.delayStart) {
+        await new Promise((resolve) => setTimeout(resolve, options.delayStart));
+        calls.push("start-complete");
+      }
+      if (options.startError) throw options.startError;
+    },
+    stop: async () => { calls.push("stop"); return options.stopErrors ?? []; },
     forceStop: async () => { calls.push("forceStop"); },
-    createSession: async (value: Record<string, unknown>) => { calls.push("create"); config = value; return session; },
+    createSession: async (value: Record<string, unknown>) => {
+      calls.push("create");
+      options.onCreateStarted?.();
+      if (options.delaySession) await new Promise((resolve) => setTimeout(resolve, options.delaySession));
+      config = value;
+      return session;
+    },
     resumeSession: async (id: string, value: Record<string, unknown>) => { calls.push(`resume:${id}`); config = value; return session; },
   };
-  const factory: Factory = async () => ({ client, approveAll: () => ({ kind: "approve-once" }) }) as unknown as Awaited<ReturnType<Factory>>;
-  return { factory, calls, config: () => config, prompt: () => prompt };
+  const factory: Factory = async () => ({ client, approveAll }) as unknown as Awaited<ReturnType<Factory>>;
+  return { factory, calls, config: () => config, prompt: () => prompt, approveAll };
 }
 
 test("SDK transport failures are retryable and release the runtime", async (t) => {
@@ -87,6 +106,57 @@ test("SDK transport failures are retryable and release the runtime", async (t) =
   assert.deepEqual(sdk.calls, ["start", "create", "stop"]);
 });
 
+test("SDK startup failures remain visible and release the runtime", async (t) => {
+  const { root, request } = fixture(t);
+  const sdk = fake(root, { startError: new Error("Copilot authentication required") });
+  const result = await new CopilotSdkAdapter(sdk.factory).invoke(request);
+
+  assert.equal(result.success, false);
+  assert.match(result.errorMessage!, /Copilot authentication required/);
+  assert.deepEqual(sdk.calls, ["start", "stop"]);
+});
+
+test("SDK runtime creation failures remain visible", async (t) => {
+  const { request } = fixture(t);
+  const result = await new CopilotSdkAdapter(async () => {
+    throw new Error("Native SDK runtime is unavailable");
+  }).invoke(request);
+
+  assert.equal(result.success, false);
+  assert.match(result.errorMessage!, /Native SDK runtime is unavailable/);
+});
+
+test("SDK configuration failures are observable and do not start a client", async (t) => {
+  const { request } = fixture(t);
+  const result = await new CopilotSdkAdapter(async () => {
+    throw new UnsupportedSdkRuntimeError("Unsupported Node.js runtime");
+  }).invoke(request);
+
+  assert.equal(result.success, false);
+  assert.equal(result.failureKind, "configuration");
+  assert.match(result.errorMessage!, /Unsupported Node.js runtime/);
+});
+
+test("SDK session protocol errors cannot produce a successful task result", async (t) => {
+  const { root, request } = fixture(t);
+  const sdk = fake(root, { sessionError: "SDK protocol rejected the session" });
+  const result = await new CopilotSdkAdapter(sdk.factory).invoke(request);
+
+  assert.equal(result.success, false);
+  assert.equal(result.outputFiles.length, 0);
+  assert.match(result.errorMessage!, /SDK protocol rejected the session/);
+});
+
+test("SDK cleanup failures are visible and force-stop the runtime", async (t) => {
+  const { root, request } = fixture(t);
+  const sdk = fake(root, { stopErrors: [new Error("runtime did not stop cleanly")] });
+  const result = await new CopilotSdkAdapter(sdk.factory).invoke(request);
+
+  assert.equal(result.success, false);
+  assert.match(result.errorMessage!, /runtime did not stop cleanly/);
+  assert.deepEqual(sdk.calls, ["start", "create", "stop", "forceStop"]);
+});
+
 test("SDK adapter passes the task workspace and persona and returns output for engine gates", async (t) => {
   const { root, request } = fixture(t);
   const sdk = fake(root);
@@ -97,6 +167,9 @@ test("SDK adapter passes the task workspace and persona and returns output for e
   assert.equal(result.stdout, "Task completed");
   assert.equal(sdk.config()?.workingDirectory, root);
   assert.deepEqual((sdk.config()?.skills as { directories: string[] }).directories, [join(root, ".github", "skills")]);
+  const permissions = sdk.config()?.permissions;
+  assert.ok(permissions && typeof permissions === "object" && "onRequest" in permissions);
+  assert.equal(permissions.onRequest, sdk.approveAll);
   assert.match(sdk.prompt(), /execution file/);
   assert.match(readFileSync(join(root, "docs/artifacts/T1.md"), "utf8"), /Writer persona/);
   assert.deepEqual(sdk.calls, ["start", "create", "stop"]);
@@ -110,7 +183,39 @@ test("SDK adapter resumes phase sessions and stops an interrupted task", async (
   });
   assert.equal(result.success, false);
   assert.equal(result.failureKind, "timeout");
-  assert.deepEqual(sdk.calls, ["start", "resume:prior", "stop"]);
+  assert.deepEqual(sdk.calls, ["start", "resume:prior", "abort", "stop"]);
+});
+
+test("SDK adapter waits for delayed startup before stopping after cancellation", async (t) => {
+  const { root, request } = fixture(t);
+  const sdk = fake(root, { delayStart: 25 });
+  const controller = new AbortController();
+  const pending = new CopilotSdkAdapter(sdk.factory).invoke({ ...request, signal: controller.signal });
+
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  controller.abort();
+  const result = await pending;
+
+  assert.equal(result.success, false);
+  assert.equal(result.failureKind, "cancelled");
+  assert.deepEqual(sdk.calls, ["start", "start-complete", "stop"]);
+});
+
+test("SDK adapter waits for delayed session creation before stopping after cancellation", async (t) => {
+  const { root, request } = fixture(t);
+  let onCreateStarted: (() => void) | undefined;
+  const creationStarted = new Promise<void>((resolve) => { onCreateStarted = resolve; });
+  const sdk = fake(root, { delaySession: 25, onCreateStarted: () => onCreateStarted?.() });
+  const controller = new AbortController();
+  const pending = new CopilotSdkAdapter(sdk.factory).invoke({ ...request, signal: controller.signal });
+
+  await creationStarted;
+  controller.abort();
+  const result = await pending;
+
+  assert.equal(result.success, false);
+  assert.equal(result.failureKind, "cancelled");
+  assert.deepEqual(sdk.calls, ["start", "create", "stop"]);
 });
 
 test("SDK adapter does not start a runtime after cancellation during client creation", async (t) => {
@@ -126,7 +231,7 @@ test("SDK adapter does not start a runtime after cancellation during client crea
   const result = await pending;
   assert.equal(result.failureKind, "cancelled");
   await new Promise((resolve) => setTimeout(resolve, 50));
-  assert.deepEqual(sdk.calls, []);
+  assert.deepEqual(sdk.calls, ["stop"]);
 });
 
 test("concurrent SDK tasks use their own workspaces", async (t) => {

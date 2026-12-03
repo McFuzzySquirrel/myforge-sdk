@@ -4,28 +4,31 @@ import type { CopilotClient, CopilotSession, CreateSessionOptions } from "@micro
 import type { HarnessAdapter, SessionResumeStrategy, TaskAttemptRequest, TaskResult } from "../types.ts";
 import { inlinePersona } from "../request.ts";
 import { executionPrompt } from "../task-execution.ts";
+import { assertSupportedSdkNodeRuntime, sdkRuntimeEnvironment, UnsupportedSdkRuntimeError } from "../sdk-runtime-env.ts";
 import { stripProviderPrefix } from "./run.ts";
 
 type Client = Pick<CopilotClient, "start" | "stop" | "forceStop" | "createSession" | "resumeSession">;
-type Session = Pick<CopilotSession, "sessionId" | "on" | "sendAndWait">;
+type Session = Pick<CopilotSession, "sessionId" | "on" | "sendAndWait" | "abort">;
 type Factory = (repoRoot: string) => Promise<{ client: Client; approveAll: NonNullable<CreateSessionOptions["permissions"]>["onRequest"] }>;
 
-class SdkConfigurationError extends Error {}
+const SDK_CLEANUP_TIMEOUT_MS = 5_000;
 
-export function sdkRuntimeEnvironment(
-  repoRoot: string,
-  inheritedEnvironment: NodeJS.ProcessEnv = process.env,
-): NodeJS.ProcessEnv {
-  const environment: NodeJS.ProcessEnv = { ...inheritedEnvironment, PWD: repoRoot };
-  delete environment.COPILOT_CLI_PATH;
-  return environment;
+async function cleanupWithin<T>(operation: Promise<T>, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), SDK_CLEANUP_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const createClient: Factory = async (repoRoot) => {
-  const [major = 0, minor = 0] = process.versions.node.split(".").map(Number);
-  if (!(major === 20 && minor >= 19 || major === 22 && minor >= 12 || major > 22)) {
-    throw new SdkConfigurationError("The experimental Copilot SDK requires Node.js ^20.19.0 or >=22.12.0.");
-  }
+  assertSupportedSdkNodeRuntime();
   const { CopilotClient, RuntimeConnection, approveAll } = await import("@microsoft/copilot-sdk");
   return {
     client: new CopilotClient({
@@ -59,26 +62,40 @@ export class CopilotSdkAdapter implements HarnessAdapter {
     let sessionId: string | undefined;
     let sdkError: string | undefined;
     let interruptedReason: string | undefined;
+    let pendingOperation: Promise<unknown> | undefined;
+    let sessionRequestActive = false;
+    let abortRequest: Promise<void> | undefined;
+    let abortFailure: string | undefined;
     let cancel: ((reason: Error) => void) | undefined;
     const interrupted = new Promise<never>((_, reject) => { cancel = reject; });
-    const timeout = setTimeout(() => {
-      failureKind = "timeout";
-      interruptedReason = "Task timed out";
-      cancel?.(new Error("Task timed out"));
-    }, request.budget.timeoutMs);
-    const onAbort = () => {
-      failureKind = "cancelled";
-      interruptedReason = "Task cancelled";
-      cancel?.(new Error("Task cancelled"));
+    const interrupt = (kind: "timeout" | "cancelled", reason: string) => {
+      if (interruptedReason) return;
+      failureKind = kind;
+      interruptedReason = reason;
+      if (session && sessionRequestActive && !abortRequest) {
+        abortRequest = session.abort().catch((error: unknown) => {
+          abortFailure = error instanceof Error ? error.message : String(error);
+        });
+      }
+      cancel?.(new Error(reason));
     };
+    const timeout = setTimeout(() => interrupt("timeout", "Task timed out"), request.budget.timeoutMs);
+    const onAbort = () => interrupt("cancelled", "Task cancelled");
     request.signal?.addEventListener("abort", onAbort, { once: true });
     if (request.signal?.aborted) onAbort();
     try {
       await Promise.race([interrupted, (async () => {
-        const sdk = await this.factory(request.repoRoot);
-        client = sdk.client;
         if (interruptedReason) throw new Error(interruptedReason);
-        await client.start();
+        const factoryOperation = this.factory(request.repoRoot);
+        pendingOperation = factoryOperation;
+        const sdk = await factoryOperation;
+        client = sdk.client;
+        pendingOperation = undefined;
+        if (interruptedReason) throw new Error(interruptedReason);
+        const startOperation = client.start();
+        pendingOperation = startOperation;
+        await startOperation;
+        pendingOperation = undefined;
         if (interruptedReason) throw new Error(interruptedReason);
         const directories = [".github/skills", ".agents/skills", ".claude/skills", ".opencode/skills"]
           .map((directory) => join(request.repoRoot, directory)).filter(existsSync);
@@ -89,13 +106,17 @@ export class CopilotSdkAdapter implements HarnessAdapter {
           permissions: { onRequest: sdk.approveAll },
           ...(request.effectiveModel ? { model: stripProviderPrefix(request.effectiveModel) } : {}),
         };
+        const sessionOperation = request.sessionId
+          ? client.resumeSession(request.sessionId, config)
+          : client.createSession(config);
+        pendingOperation = sessionOperation;
         try {
-          session = request.sessionId
-            ? await client.resumeSession(request.sessionId, config)
-            : await client.createSession(config);
+          session = await sessionOperation;
         } catch (error) {
           if (!interruptedReason) failureKind = "retryable";
           throw error;
+        } finally {
+          if (pendingOperation === sessionOperation) pendingOperation = undefined;
         }
         if (interruptedReason) throw new Error(interruptedReason);
         sessionId = session.sessionId;
@@ -105,11 +126,17 @@ export class CopilotSdkAdapter implements HarnessAdapter {
         }
         const prompt = executionPrompt(request, inlinePersona(request));
         let response;
+        sessionRequestActive = true;
+        const responseOperation = session.sendAndWait({ prompt }, request.budget.timeoutMs);
+        pendingOperation = responseOperation;
         try {
-          response = await session.sendAndWait({ prompt }, request.budget.timeoutMs);
+          response = await responseOperation;
         } catch (error) {
           if (!interruptedReason) failureKind = "retryable";
           throw error;
+        } finally {
+          sessionRequestActive = false;
+          if (pendingOperation === responseOperation) pendingOperation = undefined;
         }
         if (sdkError !== undefined || !response) {
           failureKind = "retryable";
@@ -119,29 +146,33 @@ export class CopilotSdkAdapter implements HarnessAdapter {
       })()]);
     } catch (error) {
       errorMessage = (error instanceof Error ? error.message : String(error)) || "Copilot SDK invocation failed";
-      if (error instanceof SdkConfigurationError) failureKind = "configuration";
+      if (error instanceof UnsupportedSdkRuntimeError) failureKind = "configuration";
     } finally {
       clearTimeout(timeout);
       request.signal?.removeEventListener("abort", onAbort);
-      if (client) {
-        try {
-          let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
-          const errors = await Promise.race([
-            client.stop(),
-            new Promise<never>((_, reject) => {
-              cleanupTimer = setTimeout(() => reject(new Error("SDK cleanup timed out")), 5_000);
-            }),
-          ]).finally(() => clearTimeout(cleanupTimer));
+      try {
+        if (pendingOperation) {
+          await cleanupWithin(
+            pendingOperation.then(() => undefined, () => undefined),
+            "SDK operation did not settle before cleanup",
+          );
+        }
+        if (client) {
+          if (abortRequest) await cleanupWithin(abortRequest, "SDK session abort timed out");
+          if (abortFailure) throw new Error(`SDK session abort failed: ${abortFailure}`);
+          const errors = await cleanupWithin(client.stop(), "SDK cleanup timed out");
           if (errors.length) throw new Error(errors.map((error) => error.message).join("; "));
-        } catch (error) {
-          failureKind = "exception";
-          try { await client.forceStop(); }
+        }
+      } catch (error) {
+        failureKind = "exception";
+        if (client) {
+          try { await cleanupWithin(client.forceStop(), "SDK force cleanup timed out"); }
           catch (forceError) {
             errorMessage = `${errorMessage ?? "SDK cleanup failed"}; force stop failed: ${String(forceError)}`;
             failureKind = "exception";
           }
-          errorMessage = `${errorMessage ?? "SDK cleanup failed"}; cleanup: ${String(error)}`;
         }
+        errorMessage = `${errorMessage ?? "SDK cleanup failed"}; cleanup: ${String(error)}`;
       }
     }
     return {

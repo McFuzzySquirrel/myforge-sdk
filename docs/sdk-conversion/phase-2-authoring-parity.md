@@ -1,7 +1,9 @@
 # Phase 2 — Bring authoring workflows to parity
 
 - **Main plan:** [MyForge SDK conversion plan](../sdk-conversion-plan.md)
-- **Status:** Planned; implementation beyond the initial proof is not recorded.
+- **Status:** Complete for the Phase 2 contract. Supported authoring routes,
+  state protections, lifecycle behavior, and classic regressions pass the full
+  launcher suite; live authenticated acceptance remains Phase 4 work.
 - **Dependency:** Phase 1 exit gate.
 
 ## Purpose and traceability
@@ -20,17 +22,16 @@ Current code touchpoints:
 
 - [`authoring-config.ts`](../../scripts/forge-launcher/scripts/authoring-config.ts)
   currently defines stages `prd`, `team`, and `skills`; runner choices are
-  `copilot`, `opencode`, and `claude`, with invocation/environment/project/
-  system precedence.
+  `copilot`, `opencode`, `claude`, and opt-in `copilot-sdk`, with
+  invocation/environment/project/system precedence.
 - [`sdk-authoring-cli.ts`](../../scripts/forge-launcher/scripts/console/sdk-authoring-cli.ts)
-  currently launches the dedicated SDK PRD interview, not a general authoring
-  runner.
+  launches interactive SDK Idea, PRD, feature-PRD, team, and project-skill sessions.
 - [`sdk-interview.ts`](../../scripts/forge-launcher/scripts/console/sdk-interview.ts)
   provides streaming, interactive questions, per-request approval, and
-  session disconnect.
+  session disconnect and explicit session resume.
 - [`sdk-interview.test.ts`](../../scripts/forge-launcher/scripts/sdk-interview.test.ts)
   covers existing interview behavior, including approval/denial and a local
-  synthetic runtime fixture.
+  runtime fixture that creates and resumes an SDK session.
 
 The contract lists possible output paths that are not all present today.
 Reconfirm implementation seams after Phase 0 rather than treating draft paths
@@ -38,20 +39,20 @@ as settled architecture.
 
 ## Checklist
 
-- [ ] **P2-01** Implement only the launcher and Console SDK selection paths approved in
+- [x] **P2-01** Implement only the launcher and Console SDK selection paths approved in
   the parity matrix; do not make SDK selection a default.
-- [ ] **P2-02** Preserve existing project/system/environment/invocation runner and model
+- [x] **P2-02** Preserve existing project/system/environment/invocation runner and model
   precedence and avoid rewriting existing config.
-- [ ] **P2-03** Implement reviewed project/feature authoring, supported existing-repo
+- [x] **P2-03** Implement reviewed project/feature authoring, supported existing-repo
   authoring, team and project-skill generation, and feature-increment
   continuation only where Phase 0 included them.
-- [ ] **P2-04** Retain interactive requirements authoring, canonical validation,
+- [x] **P2-04** Retain interactive requirements authoring, canonical validation,
   ownership rules, review handoffs, and existing state invalidation behavior.
-- [ ] **P2-05** Handle streaming, user questions, permission rejection, malformed
+- [x] **P2-05** Handle streaming, user questions, permission rejection, malformed
   output, disconnect, and resume only where supported by the pinned SDK.
-- [ ] **P2-06** Make unsupported journeys and model choices actionable; do not silently
+- [x] **P2-06** Make unsupported journeys and model choices actionable; do not silently
   fall back to another runner or the SDK default model.
-- [ ] **P2-07** Add focused CLI/Console tests and regressions for unchanged classic
+- [x] **P2-07** Add focused CLI/Console tests and regressions for unchanged classic
   runners and saved configuration.
 
 ## Acceptance criteria and exit gate
@@ -101,10 +102,10 @@ live credentials for routine unit tests.
 
 | Checklist item | Outcome | Evidence | Limitation / open issue |
 |---|---|---|---|
-| P2-01 | Not started | Not recorded | Scope is gated by Phase 0 decisions. |
-| P2-02 | Not started | Not recorded | Avoid config migration or precedence changes. |
-| P2-03 | Not started | Not recorded | Implement only approved journeys. |
-| P2-04 | Not started | Not recorded | Existing review and validation gates remain authoritative. |
-| P2-05 | Not started | Not recorded | Resume only where the pinned runtime supports it. |
-| P2-06 | Not started | Not recorded | No silent fallback or model substitution. |
-| P2-07 | Not started | Not recorded | Test all approved entry points. |
+| P2-01 | Complete — selection boundary | `authoring-config.ts`, `console/dashboard/runners.ts`, `cli.ts` (`sdk-idea` and `sdk-prd`), `console/server.ts` (`resolveTerminalCommand`), and selection tests in `authoring.test.ts`, `console-authoring.test.ts`, and `dashboard-state.test.ts` | All approved Idea, PRD, feature-PRD, team, and project-skill journeys have explicit CLI/Console routes. |
+| P2-02 | Complete — selection and saved configuration | Runner precedence and saved configuration regressions in `authoring.test.ts`; global setting round-trip and precedence in `settings.test.ts`; Console config API regression in `console-authoring.test.ts` | Classic runner choices and saved settings remain unchanged by default. |
+| P2-03 | Complete — reviewed authoring journeys | `sdk-idea`, `sdk-prd`, `sdk-feature-prd`, `sdk-team`, `sdk-skills`, and `sdk-feature-increment-continue` routes and finalizers; the feature-increment handoff validates requirements, runs team/skills, and compiles the manifest. | Live authenticated quality and representative live existing-project acceptance remain Phase 4 work. |
+| P2-04 | Complete — validation, ownership, review handoffs, and invalidation | Idea requires explicit confirmation and matching copies; PRD/feature-PRD validate before recording success and reject changes to protected settings, source Idea, existing features, team/skills, or execution state; team/skills protect inputs and owned outputs; feature changes stale downstream stages; continuation preserves its handoff on failure. | Resume does not finalize an interrupted stage; it explicitly requires subsequent review and validation. |
+| P2-05 | Complete — supported SDK session lifecycle | `sdk-interview.test.ts` covers streaming, questions, permission approval/rejection, SDK errors, missing responses, disconnect cleanup, and local-runtime create/resume. Resume refuses transcript repair and pending-work replay. | Resume is conversation-only and does not validate artifacts or mark a stage complete. Live authenticated resume is Phase 4 acceptance. |
+| P2-06 | Complete — explicit unsupported outcomes | Unsupported Console targets, configured SDK model overrides, SDK inventory, headless CLI generation, and retirement paths fail explicitly; covered by `authoring.test.ts`, `console-authoring.test.ts`, and `retire.test.ts`. | No silent fallback to a classic runner or SDK default model. |
+| P2-07 | Complete — regression and package checks | Full launcher verification: `npm run typecheck`, `npm test` (394 tests: 393 passed, 1 skipped, 0 failed), `npm run build`, and `git diff --check`; tests include classic runner and saved-configuration regressions. | The one skipped test is reported by the suite; no live authenticated session was run. |

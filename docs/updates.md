@@ -4,6 +4,144 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.144
+
+### Patch vulnerable runtime dependencies
+
+- Raise the `cross-spawn` and `ws` dependency floors and lockfile versions beyond
+  the audited vulnerable ranges in the launcher and workflow engine.
+
+---
+
+## December 2026 - v3.143
+
+### Complete the SDK authoring safeguards
+
+- Protect existing settings, source documents, teams, skills, execution state,
+  and existing feature documents during SDK PRD/feature-PRD authoring.
+- Clarify that `sdk-resume` resumes the conversation only; it does not validate
+  artifacts or mark an authoring stage complete.
+
+---
+
+## December 2026 - v3.142
+
+### Protect existing project state during SDK PRD authoring
+
+- Reject successful SDK PRD finalization if saved authoring settings, the
+  source Idea, team/skill content, or execution state changed during the
+  interview.
+- Continue to validate canonical PRD artifacts before recording readiness.
+
+---
+
+## December 2026 - v3.141
+
+### Add opt-in SDK idea exploration
+
+- Add `forge-launcher sdk-idea` and Console Terminal routing to the existing
+  idea-grilling workflow, with an explicit confirmation gate before writing.
+- Require the updated `docs/IDEA.md` and root compatibility copy to match;
+  SDK idea authoring does not create a PRD or start a build.
+
+---
+
+## December 2026 - v3.140
+
+### Resume interrupted SDK authoring sessions
+
+- Print SDK authoring session IDs and add `forge-launcher sdk-resume` to
+  continue an interrupted interview through the pinned SDK.
+- Keep pending tool work interrupted and reject transcript repair on resume;
+  operators must review the session history and approve new requests.
+
+---
+
+## December 2026 - v3.139
+
+### Continue SDK feature increments in the Console
+
+- Route the feature-increment continuation action to an interactive Console
+  Terminal workflow when the Copilot SDK runner is selected.
+- Validate the existing PRD and team, then run SDK team and skills authoring
+  before compiling the manifest; retain the feature handoff on failure and
+  require review before running changed tasks.
+
+---
+
+## December 2026 - v3.138
+
+### Expose SDK team and project-skill authoring in the Console
+
+- Add interactive Console Terminal targets for SDK team and project-skill
+  generation when the Copilot SDK authoring runner is selected.
+- Keep the validated authoring workflows and model limitations; unsupported
+  runner selections fail explicitly without falling back to a classic runner.
+
+---
+
+## December 2026 - v3.137
+
+### Add opt-in SDK project-skill generation
+
+- Add `forge-launcher sdk-skills` to generate or reconcile project-skill
+  packages interactively from a current team and candidate handoff.
+- Validate generated skills, record stage state, and protect canonical inputs,
+  unrelated skills, and compiler/engine artifacts.
+- Keep SDK skill generation CLI-only; feature-increment continuation and Console
+  skill routing remain unsupported.
+
+---
+
+## December 2026 - v3.136
+
+### Add opt-in SDK team generation
+
+- Add `forge-launcher sdk-team` for interactive team generation from a
+  validated PRD, with output validation, authoring-state recording, and
+  protection for PRD inputs, skill packages, and compiler/engine artifacts.
+- Keep project-skill generation and feature-increment continuation explicitly
+  unsupported on the SDK path.
+
+---
+
+## December 2026 - v3.135
+
+### Add SDK-backed feature authoring
+
+- Support opt-in interactive feature-PRD interviews through
+  `forge-launcher sdk-feature-prd` and the Console Terminal.
+- Preserve the feature-increment fingerprint handoff and canonical PRD
+  validation; SDK-backed team/skills continuation and configured SDK models
+  remain explicitly unsupported.
+
+---
+
+## December 2026 - v3.134
+
+### Expose deliberate SDK PRD authoring selection
+
+- Add Copilot SDK as an explicit project/system authoring runner and provide a
+  launcher command for the interactive PRD interview.
+- Keep other SDK authoring journeys and configured model overrides explicitly
+  unsupported; journeys do not fall through to classic runners and configured
+  models are not silently ignored.
+
+---
+
+## December 2026 - v3.133
+
+### Review the SDK conversion baseline and harden cancellation cleanup
+
+- Record the operator-reviewed SDK parity scope, permission policy, candidate
+  platform matrix, existing-project compatibility boundary, and source-only
+  distribution decision.
+- Align Node.js SDK runtime checks across the launcher and workflow engine,
+  and abort active SDK sessions before cleanup so cancelled startup and
+  execution cannot report success.
+
+---
+
 ## December 2026 - v3.132
 
 ### Document the separate SDK experiment

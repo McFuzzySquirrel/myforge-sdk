@@ -135,6 +135,22 @@ test("SDK authoring launches the fixed Node entry point, not a client-supplied c
   await once(client, "close");
 });
 
+test("terminal authoring accepts team and skills targets without feature prompts", async (t) => {
+  const { socket: createSocket, spawned } = await setup(t);
+
+  for (const target of ["team", "skills", "feature-increment-continue"] as const) {
+    const client = createSocket();
+    await once(client, "open");
+    const started = receive(client, "started");
+    client.send(JSON.stringify({ type: "start", mode: "authoring", target }));
+    await started;
+    client.close();
+    await once(client, "close");
+  }
+
+  assert.equal(spawned.length, 3);
+});
+
 test("terminal WebSocket requires the Console token and same-origin browser", async (t) => {
   const { socket } = await setup(t);
   const rejected = (client: WebSocket) => new Promise<void>((resolve) => {

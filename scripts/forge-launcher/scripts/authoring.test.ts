@@ -158,6 +158,8 @@ test("authoring model precedence is invocation then environment then project the
 
 test("authoring config persists an explicit runner and inherit restores the harness rule", (t) => {
   const repo = fixture(t);
+  saveAuthoringConfig(repo, { version: 1, models: {}, runner: "copilot-sdk" });
+  assert.equal(loadAuthoringConfig(repo).runner, "copilot-sdk");
   saveAuthoringConfig(repo, { version: 1, models: {}, runner: "claude" });
   assert.equal(loadAuthoringConfig(repo).runner, "claude");
   saveAuthoringConfig(repo, { version: 1, models: {}, runner: "inherit" } as AuthoringConfig);
@@ -168,13 +170,31 @@ test("authoring config persists an explicit runner and inherit restores the harn
 
 test("authoring runner precedence is invocation then environment then project then harness", (t) => {
   const repo = fixture(t);
-  saveAuthoringConfig(repo, { version: 1, models: {}, runner: "claude" });
-  assert.deepEqual(selectAuthoringRunner(repo, ".github", {}, {}), { runner: "claude", source: "project" });
+  saveAuthoringConfig(repo, { version: 1, models: {}, runner: "copilot-sdk" });
+  assert.deepEqual(selectAuthoringRunner(repo, ".github", {}, {}), { runner: "copilot-sdk", source: "project" });
   assert.deepEqual(selectAuthoringRunner(repo, ".github", {}, { FORGE_RUN_WITH: "opencode" }), { runner: "opencode", source: "environment" });
-  assert.deepEqual(selectAuthoringRunner(repo, ".github", { runner: "copilot" }, { FORGE_RUN_WITH: "opencode" }), { runner: "copilot", source: "invocation" });
+  assert.deepEqual(selectAuthoringRunner(repo, ".github", { runner: "copilot-sdk" }, { FORGE_RUN_WITH: "opencode" }), { runner: "copilot-sdk", source: "invocation" });
   assert.deepEqual(selectAuthoringRunner(repo, ".github", { runner: "inherit" }, { FORGE_RUN_WITH: "opencode" }), { runner: "copilot", source: "inherit" });
   assert.deepEqual(selectAuthoringRunner(repo, ".github", {}, { FORGE_RUN_WITH: "stub" }), { runner: "stub", source: "environment" });
   assert.throws(() => selectAuthoringRunner(repo, ".github", { runner: "stub" }, {}), /Unsupported authoring runner/);
+});
+
+test("SDK authoring never substitutes a runner model or emits a classic CLI command", async (t) => {
+  const repo = fixture(t);
+  saveAuthoringConfig(repo, { version: 1, models: {} });
+  const selection = await resolveAuthoringModel(repo, "prd", "copilot-sdk");
+  assert.equal(selection.runner, "copilot-sdk");
+  assert.equal(selection.effectiveModel, undefined);
+  assert.throws(() => authoringArgv(selection, repo, "prompt"), /cannot run through a headless CLI/);
+  assert.throws(() => interactiveAuthoringArgv("copilot-sdk", "prompt"), /dedicated interactive PRD journey only/);
+  await assert.rejects(
+    refreshAuthoringInventory(repo, "copilot-sdk", async () => {
+      assert.fail("SDK model discovery must not invoke a classic runner");
+    }),
+    /does not expose a verified authoring model inventory/,
+  );
+  saveAuthoringConfig(repo, { version: 1, models: { prd: "classic-model" } });
+  await assert.rejects(resolveAuthoringModel(repo, "prd", "copilot-sdk"), /Explicit prd model "classic-model" is unsupported/);
 });
 
 test("FORGE_RUN_WITH=stub is an offline lock that the invocation runner cannot override", async (t) => {
@@ -772,10 +792,49 @@ test("settings CLI saves and clears the authoring runner", (t) => {
   const invoke = (args: string[]) => execFileSync(process.execPath, ["--import", "tsx", AUTHORING_CLI, ...args], {
     encoding: "utf8", env: { ...process.env },
   });
+  invoke(["authoring-config", "--repo", repo, "--runner", "copilot-sdk"]);
+  assert.equal(loadAuthoringConfig(repo).runner, "copilot-sdk");
+  assert.match(invoke(["sdk-idea", "--help"]), /sdk-idea \[--repo <path>\]/);
+  assert.match(invoke(["sdk-prd", "--help"]), /SDK default model/);
   invoke(["authoring-config", "--repo", repo, "--runner", "claude"]);
   assert.equal(loadAuthoringConfig(repo).runner, "claude");
   invoke(["authoring-config", "--repo", repo, "--runner", "inherit"]);
   assert.equal(loadAuthoringConfig(repo).runner, undefined);
+});
+
+test("SDK resume CLI exposes the resume command and requires an explicit session ID", (t) => {
+  const repo = fixture(t);
+  const invoke = (args: string[]) => execFileSync(process.execPath, ["--import", "tsx", AUTHORING_CLI, ...args], {
+    encoding: "utf8", env: { ...process.env },
+  });
+  assert.match(invoke(["sdk-resume", "--help"]), /sdk-resume --session-id <id>/);
+
+  let failure: { status?: number; stdout?: string; stderr?: string } | undefined;
+  try {
+    invoke(["sdk-resume", "--repo", repo]);
+  } catch (error) {
+    failure = error as { status?: number; stdout?: string; stderr?: string };
+  }
+  assert.ok(failure, "expected a non-zero exit without a session ID");
+  assert.notEqual(failure.status, 0);
+  assert.match(`${failure.stdout ?? ""}${failure.stderr ?? ""}`, /sdk-resume requires --session-id/);
+});
+
+test("draft-prd with an SDK runner gives the explicit interactive SDK command", async (t) => {
+  const repo = fixture(t);
+  const output: string[] = [];
+  const write = process.stdout.write;
+  process.stdout.write = ((chunk: string | Uint8Array) => {
+    output.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString());
+    return true;
+  }) as typeof process.stdout.write;
+  try {
+    assert.equal(await runDraftPrd(repo, { env: { ...process.env, FORGE_RUN_WITH: "copilot-sdk" } }), 1);
+  } finally {
+    process.stdout.write = write;
+  }
+  assert.match(output.join(""), /forge-launcher sdk-prd --repo/);
+  assert.doesNotMatch(output.join(""), /\/forge-build-prd/);
 });
 
 /** Runs a requirements dry-run with the test-only authorization injected as a dependency. */
@@ -818,7 +877,7 @@ test("an unsupported --runner fails at parse time, before any project work", (t)
   assert.notEqual(failure.status, 0);
   assert.match(
     `${failure.stdout ?? ""}${failure.stderr ?? ""}`,
-    /Unsupported authoring runner: gpt\. Use copilot, opencode, claude, or inherit\./,
+    /Unsupported authoring runner: gpt\. Use copilot, opencode, claude, copilot-sdk, or inherit\./,
   );
   // Nothing ran: the flag is rejected before the repository is created.
   assert.equal(fs.existsSync(path.join(repo, "unsupported-runner")), false);

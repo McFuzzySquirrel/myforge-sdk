@@ -368,6 +368,7 @@ function renderFeatureIncrement(container: HTMLElement, summary: Summary): HTMLE
       .then((r) => {
         toast(r.message);
         if (!r.ok) clearFeatureTaskReviewPending(summary.repoRoot, attempt);
+        if (r.terminalTarget) location.hash = `#/terminal?authoring=${r.terminalTarget}`;
         if (r.job?.status === "running") startPoll(container);
       })
       .catch((e) => {
