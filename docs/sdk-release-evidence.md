@@ -1,12 +1,23 @@
 # SDK Release Evidence
 
-**Status:** Partial local evidence only. This file does not establish parity,
-platform support, or production readiness.
+**Status:** Partial local evidence only; authenticated live acceptance is
+blocked pending a safe ephemeral runner and dedicated test identity. This file
+does not establish parity, platform support, or production readiness.
 
 Complete this report only during the opt-in acceptance tasks in
 [SDK Acceptance and Release](features/sdk-acceptance-release.md). Use a
 disposable repository and do not include credentials, secrets, or sensitive
-project content.
+project content. Follow the [Phase 4 execution guide](sdk-conversion/phase-4-execution-guide.md)
+for runner isolation, authentication, and scenario procedures.
+
+## Live-run readiness
+
+No authenticated live scenario has been run. The shared development host does
+not isolate the GitHub CLI credentials from SDK tool requests or inherited
+environment variables. The SDK adapter auto-approves task tools, so live work
+must wait for an isolated ephemeral runner authenticated only as a disposable
+test identity with no access to valuable repositories or secrets. Do not
+substitute a personal account or record account identifiers in this report.
 
 ## Environment
 

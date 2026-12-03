@@ -36,7 +36,7 @@ Before completing the change:
 
 | Document | Authority and purpose | Update when |
 |---|---|---|
-| [`docs/sdk-conversion-plan.md`](sdk-conversion-plan.md) and [`docs/sdk-conversion/`](sdk-conversion/) | SDK conversion roadmap, phase dependencies/status, per-phase execution checklists, and evidence links. The canonical PRD and feature contracts remain the requirements source. | SDK conversion scope, milestone order, phase gates, execution status, or linked evidence changes. |
+| [`docs/sdk-conversion-plan.md`](sdk-conversion-plan.md), [`docs/sdk-conversion/`](sdk-conversion/), and the [Phase 4 execution guide](sdk-conversion/phase-4-execution-guide.md) | SDK conversion roadmap, phase dependencies/status, per-phase execution checklists, the Phase 4 runner/authentication procedure, and evidence links. The canonical PRD and feature contracts remain the requirements source. | SDK conversion scope, milestone order, phase gates, execution status, live-run safety procedure, or linked evidence changes. |
 
 ### Product and user-facing documentation
 

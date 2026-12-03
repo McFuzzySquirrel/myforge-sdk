@@ -104,7 +104,9 @@ this planning work.
 ### 4. End-to-end and platform acceptance
 
 The detailed acceptance checklist, validation commands, risks, and evidence
-links are maintained in [Phase 4](sdk-conversion/phase-4-acceptance.md).
+links are maintained in [Phase 4](sdk-conversion/phase-4-acceptance.md). The
+[Phase 4 execution guide](sdk-conversion/phase-4-execution-guide.md) documents
+the runner setup, safe authentication, live scenarios, and evidence procedure.
 
 ### 5. Release and decide cutover
 
@@ -138,7 +140,7 @@ conditional follow-up within the Phase 5 plan.
 | 1 — Runtime boundary | Complete — focused lifecycle, permission, and runtime checks passed. |
 | 2 — Authoring parity | Complete — supported opt-in journeys, existing-project safeguards, session boundaries, and regressions verified by the full launcher suite. |
 | 3 — Engine parity | Complete — P3-01 through P3-08 passed synthetic SDK/engine checks. Authenticated live recovery and classic-versus-SDK service comparison were not run; broader acceptance remains in Phase 4. |
-| 4 — Acceptance | In progress — reviewed scope, classic regression suites, offline package checks, dependency advisory remediation, and partial Linux arm64 synthetic runtime evidence across Node.js v20.19.0, v22.12.0, and v26.13.0 are recorded; live scenarios and remaining platforms are not run. |
+| 4 — Acceptance | In progress — reviewed scope, classic regression suites, offline package checks, dependency advisory remediation, and partial Linux arm64 synthetic runtime evidence across Node.js v20.19.0, v22.12.0, and v26.13.0 are recorded; live scenarios and remaining platforms are not run. Authenticated acceptance is blocked pending an isolated ephemeral runner and dedicated test identity; see the [execution guide](sdk-conversion/phase-4-execution-guide.md). |
 | 5 — Release and cutover | Not started; no cutover decision recorded. |
 
 The existing one-interview/one-task proof remains a starting point only. It

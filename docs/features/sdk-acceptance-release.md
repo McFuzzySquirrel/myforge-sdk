@@ -96,7 +96,7 @@ migration and rollback design; it is not part of this feature.
     ],
     "constraints": [],
     "constraintRefs": ["docs/PRD.md#SDK-C-02", "docs/PRD.md#SDK-C-05", "docs/PRD.md#SDK-C-06"],
-    "references": ["docs/PRD.md", "docs/sdk-conversion-plan.md#4. End-to-end and platform acceptance", "docs/testing-guide.md"]
+    "references": ["docs/PRD.md", "docs/sdk-conversion-plan.md#4. End-to-end and platform acceptance", "docs/sdk-conversion/phase-4-execution-guide.md", "docs/testing-guide.md"]
   }
 }
 ```
