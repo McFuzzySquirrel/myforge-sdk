@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
+  authoringStageIsCurrent,
   fingerprintFiles,
   featureIncrementHandoffHasChange,
   recordAuthoringStageSuccess,
@@ -51,6 +52,10 @@ test("SDK feature completion refuses unchanged features without validating or re
 test("SDK feature completion validates changed features before recording PRD success", async (t) => {
   const repo = makeRepo();
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  recordAuthoringStageSuccess(repo, "team", [], ".agents");
+  recordAuthoringStageSuccess(repo, "skills", [], ".agents");
+  assert.equal(authoringStageIsCurrent(repo, "team", ".agents"), true);
+  assert.equal(authoringStageIsCurrent(repo, "skills", ".agents"), true);
   recordFeatureIncrementHandoff(repo);
   const feature = path.join(repo, "docs", "features", "billing.md");
   fs.writeFileSync(feature, "# Billing\n");
@@ -63,6 +68,29 @@ test("SDK feature completion validates changed features before recording PRD suc
 
   assert.equal(validationCalled, true);
   assert.equal(readAuthoringState(repo).stages.prd?.status, "complete");
+  assert.equal(featureIncrementHandoffHasChange(repo), true);
+  assert.equal(authoringStageIsCurrent(repo, "team", ".agents"), false);
+  assert.equal(authoringStageIsCurrent(repo, "skills", ".agents"), false);
+});
+
+test("SDK feature validation failure cannot record success or preserve downstream readiness", async (t) => {
+  const repo = makeRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  recordAuthoringStageSuccess(repo, "team", [], ".agents");
+  recordAuthoringStageSuccess(repo, "skills", [], ".agents");
+  recordFeatureIncrementHandoff(repo);
+  fs.writeFileSync(path.join(repo, "docs", "features", "billing.md"), "# Billing\n");
+
+  await assert.rejects(
+    finalizeSdkFeaturePrdAuthoring(repo, async () => {
+      throw new Error("canonical validation failed");
+    }),
+    /canonical validation failed/,
+  );
+
+  assert.equal(readAuthoringState(repo).stages.prd, undefined);
+  assert.equal(authoringStageIsCurrent(repo, "team", ".agents"), false);
+  assert.equal(authoringStageIsCurrent(repo, "skills", ".agents"), false);
   assert.equal(featureIncrementHandoffHasChange(repo), true);
 });
 
