@@ -111,12 +111,16 @@ a guided setup use the **interactive** authoring action on Build status. There i
 no headless requirements-authoring alternative. Use the **Terminal** view to
 run a session in the browser, or choose **Open in external terminal** there.
 
-For opt-in SDK PRD authoring, choose **Experimental Copilot SDK PRD interview**
-in Terminal, or select **Copilot SDK (experimental; PRD only)** as the authoring runner.
-Approve or reject tool requests and type `/exit` when finished. The session
-validates the PRD on exit; review and approve it as usual. Only the interactive
-PRD journey is supported today; other targets and explicit model overrides fail
-without falling back. This option has additional
+For opt-in SDK PRD or feature authoring, choose **Experimental Copilot SDK PRD
+interview** or select **Interactive authoring** → **Author a feature** in
+Terminal, or select **Copilot SDK (experimental; PRD + feature PRD)** as the
+authoring runner. Approve or reject tool requests and type `/exit` when
+finished. The session validates canonical requirements on exit; review and
+approve them as usual. Feature authoring must create or change a feature
+document and pass canonical validation. SDK-backed team and project-skill
+continuation is not implemented yet; explicitly select a classic runner for
+those downstream stages. Idea authoring remains unsupported, and configured
+SDK model overrides fail without falling back. This option has additional
 [SDK prerequisites](workflow-engine.md#experimental-copilot-sdk)
 and does not replace the normal authoring session.
 
@@ -421,8 +425,9 @@ skill directory happens to exist.
 An **Authoring runner** select sits above the stage model selects in both the
 New Project wizard and the **Settings → Authoring** section. It offers
 **Inherit from harness**, **OpenCode**, **Copilot**, **Copilot SDK
-(experimental; PRD only)**, and **Claude Code**. The SDK option is currently limited to
-interactive PRD authoring and does not provide verified model choices.
+(experimental; PRD + feature PRD)**, and **Claude Code**. The SDK option
+supports interactive PRD and feature-PRD authoring but does not provide
+verified model choices.
 Inherit means Copilot for a GitHub repository and OpenCode for every other
 harness, including a Claude one. The stage model dropdowns follow the selected
 runner: changing it reloads that runner's saved inventory without probing, and

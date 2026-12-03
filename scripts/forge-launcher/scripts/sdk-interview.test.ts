@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CopilotClient, CreateSessionOptions } from "@microsoft/copilot-sdk";
-import { runSdkPrdInterview } from "./console/sdk-interview.ts";
+import { runSdkFeaturePrdInterview, runSdkPrdInterview } from "./console/sdk-interview.ts";
 import { sdkRuntimeEnvironment } from "./sdk-runtime-env.ts";
 
 test("SDK interview handles approval, questions and multiple conversation turns", async () => {
@@ -65,6 +65,33 @@ test("SDK interview rejects denied permissions and disconnects on errors", async
     ask: async () => "n",
     write: () => {},
   }), /model unavailable/);
+  assert.equal(disconnected, true);
+});
+
+test("SDK feature interview uses the requested feature journey and disconnects on exit", async () => {
+  const output: string[] = [];
+  let prompt = "";
+  let disconnected = false;
+  const client = {
+    createSession: async () => ({
+      on: () => () => {},
+      disconnect: async () => { disconnected = true; },
+      sendAndWait: async (request: { prompt: string }) => {
+        prompt = request.prompt;
+        return { data: { content: "Feature interview ready." } };
+      },
+    }),
+  } as unknown as Pick<CopilotClient, "createSession">;
+
+  await runSdkFeaturePrdInterview(client, "/project", ["/project/.agents/skills"], {
+    ask: async () => "/exit",
+    write: (text) => output.push(text),
+  }, "add billing support");
+
+  assert.match(prompt, /forge-build-feature-prd/);
+  assert.match(prompt, /add billing support/);
+  assert.match(prompt, /docs\/features/);
+  assert.ok(output.some((text) => text.includes("feature interview")));
   assert.equal(disconnected, true);
 });
 

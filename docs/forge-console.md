@@ -74,18 +74,24 @@ Node 18+ and, for existing CLI authoring steps, the harness CLI the
 project was created with (`opencode` or `copilot`) - see
 [Prerequisites](forge-launcher.md#prerequisites).
 
-### Experimental SDK PRD interview
+### Experimental SDK PRD interview and feature authoring
 
 In **Terminal**, select **Experimental Copilot SDK PRD interview** and start
 the session for a bootstrapped project. Answer the interview and approve or
 reject each presented tool request; type `/exit` to end. The PRD is validated
 on exit and still requires human review. You can also select **Copilot SDK
-(experimental; PRD only)** as the authoring runner, or run `forge-launcher sdk-prd
-[--repo <path>]`. The SDK runner currently supports only the interactive PRD
-journey; Idea, feature, team, skills, and other unsupported targets fail
-explicitly without starting a classic runner. No verified SDK model inventory
-is available: an explicit PRD model override is rejected, and an unconfigured
-interview uses the SDK default model. The SDK needs Node.js `^20.19.0 ||
+(experimental; PRD + feature PRD)** as the authoring runner, or run
+`forge-launcher sdk-prd [--repo <path>]`. To add a feature, select **Interactive
+authoring** then **Author a feature** in Terminal, or run
+`forge-launcher sdk-feature-prd --prompt "Describe the feature" [--repo <path>]`.
+Feature authoring records the existing feature set before the interview, then
+requires a changed feature document and canonical PRD validation. SDK-backed
+team/skills continuation is not implemented yet; until then, choose a classic
+runner explicitly before using `feature-increment-continue`. Idea, team,
+skills, and other unsupported SDK targets fail explicitly without starting a
+classic runner. No verified SDK model inventory is available: configured PRD
+model overrides are rejected, and unconfigured interviews use the SDK default model.
+The SDK needs Node.js `^20.19.0 ||
 >=22.12.0`, a supported runtime platform, Copilot authentication and network
 access. It is not a sandbox; see [SDK limitations](workflow-engine.md#experimental-copilot-sdk).
 

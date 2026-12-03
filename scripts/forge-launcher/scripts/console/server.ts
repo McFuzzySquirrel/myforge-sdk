@@ -304,19 +304,30 @@ const AUTHORING_SESSIONS: Record<AuthoringSessionTarget, AuthoringSessionSpec> =
 
 export async function resolveTerminalCommand(request: TerminalStartRequest, repoRoot: string): Promise<{ cli: HarnessCliName | "copilot-sdk"; args: string[] }> {
   if (request.mode === "harness") return harnessCli(repoRoot);
-  if (request.mode === "sdk-prd" || (request.mode === "authoring" && selectedAuthoringRunner(repoRoot) === "copilot-sdk" && request.target === "prd")) {
+  if (request.mode === "sdk-prd") {
     await resolveAuthoringModel(repoRoot, "prd", "copilot-sdk");
     const js = fileURLToPath(new URL("./sdk-authoring-cli.js", import.meta.url));
     const ts = fileURLToPath(new URL("./sdk-authoring-cli.ts", import.meta.url));
     const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
     return { cli: "copilot-sdk", args: fs.existsSync(js) ? [js] : ["--import", tsx, ts] };
   }
-  const spec = AUTHORING_SESSIONS[request.target];
   const runner = selectedAuthoringRunner(repoRoot);
-  if (runner === "stub") throw new Error("Interactive sessions are unavailable for the stub runner.");
   if (runner === "copilot-sdk") {
-    throw new Error(`Copilot SDK authoring currently supports only the PRD interview; ${request.target} is unsupported. No other runner was started.`);
+    if (request.target === "idea") throw new Error("Copilot SDK authoring does not support idea; no other runner was started.");
+    await resolveAuthoringModel(repoRoot, "prd", "copilot-sdk");
+    const js = fileURLToPath(new URL("./sdk-authoring-cli.js", import.meta.url));
+    const ts = fileURLToPath(new URL("./sdk-authoring-cli.ts", import.meta.url));
+    const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
+    const args = fs.existsSync(js) ? [js] : ["--import", tsx, ts];
+    if (request.target === "feature-prd") {
+      if (!request.prompt?.trim()) throw new Error("SDK feature-PRD authoring requires a feature prompt.");
+      recordFeatureIncrementHandoff(repoRoot);
+      args.push("feature-prd", "--prompt", request.prompt);
+    }
+    return { cli: "copilot-sdk", args };
   }
+  const spec = AUTHORING_SESSIONS[request.target];
+  if (runner === "stub") throw new Error("Interactive sessions are unavailable for the stub runner.");
   const model = (await resolveAuthoringModel(repoRoot, spec.stage, runner)).effectiveModel;
   const args = interactiveAuthoringArgv(runner, spec.message(request.prompt ?? ""), model);
   if (request.target === "feature-prd") recordFeatureIncrementHandoff(repoRoot);
@@ -883,7 +894,9 @@ export async function startConsoleServer(options: ConsoleServerOptions = {}): Pr
               ok: false,
               message: target === "prd"
                 ? "Copilot SDK PRD interviews must be started in the Console Terminal; other authoring targets are not supported yet."
-                : `Copilot SDK authoring currently supports only the PRD interview; ${target} is unsupported. No other runner was started.`,
+                : target === "feature-prd"
+                  ? "Copilot SDK feature PRD interviews must be started in the Console Terminal."
+                  : `Copilot SDK authoring does not support ${target}. No other runner was started.`,
             });
           }
           let model: string | undefined;

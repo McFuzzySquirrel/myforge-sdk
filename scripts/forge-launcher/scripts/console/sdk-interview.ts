@@ -1,10 +1,16 @@
 import type { CopilotClient } from "@microsoft/copilot-sdk";
 
-export async function runSdkPrdInterview(
+interface SdkInterviewJourney {
+  opening: string;
+  prompt: string;
+}
+
+async function runSdkInterview(
   client: Pick<CopilotClient, "createSession">,
   repoRoot: string,
   directories: string[],
   io: { ask(question: string): Promise<string>; write(text: string): void },
+  journey: SdkInterviewJourney,
 ): Promise<void> {
   const session = await client.createSession({
     workingDirectory: repoRoot,
@@ -42,8 +48,8 @@ export async function runSdkPrdInterview(
       io.write(event.data.deltaContent);
     });
     session.on("session.error", (event) => { errorMessage = event.data.message; });
-    io.write("Experimental Copilot SDK PRD interview using the SDK default model. Tool requests require your approval. Type /exit to end.\n");
-    let prompt = "Use the forge-build-prd skill. Read docs/IDEA.md and any docs/requirements-source.md when present; otherwise inspect the existing repository. Interview me in rounds and wait for my answers. After my review, author docs/PRD.md and docs/features/*.md, validate the PRD, and commit if approved. Do not generate the team or start a build.";
+    io.write(`${journey.opening} Tool requests require your approval. Type /exit to end.\n`);
+    let prompt = journey.prompt;
     for (;;) {
       streamed = false;
       errorMessage = undefined;
@@ -58,7 +64,33 @@ export async function runSdkPrdInterview(
         io.write("Enter a response or /exit.\n");
       }
     }
+
   } finally {
     await session.disconnect();
   }
+}
+
+export function runSdkPrdInterview(
+  client: Pick<CopilotClient, "createSession">,
+  repoRoot: string,
+  directories: string[],
+  io: { ask(question: string): Promise<string>; write(text: string): void },
+): Promise<void> {
+  return runSdkInterview(client, repoRoot, directories, io, {
+    opening: "Experimental Copilot SDK PRD interview using the SDK default model.",
+    prompt: "Use the forge-build-prd skill. Read docs/IDEA.md and any docs/requirements-source.md when present; otherwise inspect the existing repository. Interview me in rounds and wait for my answers. After my review, author docs/PRD.md and docs/features/*.md, validate the PRD, and commit if approved. Do not generate the team or start a build.",
+  });
+}
+
+export function runSdkFeaturePrdInterview(
+  client: Pick<CopilotClient, "createSession">,
+  repoRoot: string,
+  directories: string[],
+  io: { ask(question: string): Promise<string>; write(text: string): void },
+  featurePrompt: string,
+): Promise<void> {
+  return runSdkInterview(client, repoRoot, directories, io, {
+    opening: "Experimental Copilot SDK feature interview using the SDK default model.",
+    prompt: `Use the forge-build-feature-prd skill. I want to add ${featurePrompt} to this project. Analyze the existing PRD, features, codebase and team, interview me for any gaps, then author the new canonical feature under docs/features/ and register it in the PRD feature table. Run validate-prd and commit only if I approve. Do not generate agents or skills, compile a manifest, or start the engine.`,
+  });
 }

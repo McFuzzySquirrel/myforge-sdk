@@ -16,7 +16,7 @@ import { resolveResources } from "./resources.ts";
 import { currentJobForRepo } from "./console/jobs.ts";
 import { authoringConfigPath, saveAuthoringConfig } from "./authoring-config.ts";
 import { consoleAuthoringInventory } from "./console/authoring.ts";
-import { authoringReadiness, authoringStageIsCurrent, fingerprintFiles, saveAuthoringStage, stageInputFingerprint } from "./authoring-state.ts";
+import { authoringReadiness, authoringStageIsCurrent, featureIncrementHandoffHasChange, fingerprintFiles, saveAuthoringStage, stageInputFingerprint } from "./authoring-state.ts";
 import { writeFeatureFixture } from "./feature-fixture.ts";
 
 let port = 46700;
@@ -61,19 +61,29 @@ test("authoring settings API is token-gated, validates shape, and clears to inhe
   assert.deepEqual(await fetch(url).then((r) => r.json()), { version: 1, models: {} });
 });
 
-test("Console routes only SDK PRD authoring to the SDK and rejects unsupported targets or models", async (t) => {
+test("Console routes SDK PRD and feature authoring to the SDK and rejects unsupported targets or models", async (t) => {
   const root = fixture(t);
   saveAuthoringConfig(root, { version: 1, models: {}, runner: "copilot-sdk" });
   const command = await resolveTerminalCommand({ type: "start", mode: "authoring", target: "prd" }, root);
   assert.equal(command.cli, "copilot-sdk");
   assert.match(command.args.join(" "), /sdk-authoring-cli\.(?:js|ts)/);
+  const featureCommand = await resolveTerminalCommand({
+    type: "start", mode: "authoring", target: "feature-prd", prompt: "add billing",
+  }, root);
+  assert.equal(featureCommand.cli, "copilot-sdk");
+  assert.deepEqual(featureCommand.args.slice(-3), ["feature-prd", "--prompt", "add billing"]);
+  assert.equal(featureIncrementHandoffHasChange(root), false, "the baseline handoff prevents continuation before a feature changes");
   await assert.rejects(
     resolveTerminalCommand({ type: "start", mode: "authoring", target: "idea" }, root),
-    /supports only the PRD interview; idea is unsupported/,
+    /does not support idea/,
   );
   saveAuthoringConfig(root, { version: 1, models: { prd: "gpt-6-astra" }, runner: "copilot-sdk" });
   await assert.rejects(
     resolveTerminalCommand({ type: "start", mode: "authoring", target: "prd" }, root),
+    /Explicit prd model "gpt-6-astra" is unsupported/,
+  );
+  await assert.rejects(
+    resolveTerminalCommand({ type: "start", mode: "authoring", target: "feature-prd", prompt: "add billing" }, root),
     /Explicit prd model "gpt-6-astra" is unsupported/,
   );
 });

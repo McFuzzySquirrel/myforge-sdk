@@ -4,6 +4,18 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.135
+
+### Add SDK-backed feature authoring
+
+- Support opt-in interactive feature-PRD interviews through
+  `forge-launcher sdk-feature-prd` and the Console Terminal.
+- Preserve the feature-increment fingerprint handoff and canonical PRD
+  validation; SDK-backed team/skills continuation and configured SDK models
+  remain explicitly unsupported.
+
+---
+
 ## December 2026 - v3.134
 
 ### Expose deliberate SDK PRD authoring selection

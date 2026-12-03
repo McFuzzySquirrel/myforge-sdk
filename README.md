@@ -7,7 +7,7 @@
 
 > MyForge turns an idea into a reviewed PRD, a specialist agent team, and an autonomous build.
 
-**Latest: v3.134** — see [docs/updates.md](docs/updates.md) for change notes.
+**Latest: v3.135** — see [docs/updates.md](docs/updates.md) for change notes.
 
 MyForge SDK is a separate experimental continuation of
 [classic MyForge](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge),
@@ -24,7 +24,7 @@ The [SDK conversion plan](docs/sdk-conversion-plan.md) sets out the
 remaining milestones and release gates.
 The interview asks for tool approval; the autonomous adapter automatically
 approves tool requests and is **not a security sandbox**. See the
-[Console interview](docs/forge-console.md#experimental-sdk-prd-interview)
+[Console interview](docs/forge-console.md#experimental-sdk-prd-interview-and-feature-authoring)
 and [SDK prerequisites and limitations](docs/workflow-engine.md#experimental-copilot-sdk).
 
 MyForge is a PRD-first workflow for turning product requirements into working software. It combines structured planning, agent-based implementation, and execution orchestration in one path so a project can move from concept to build without losing the review checkpoints that matter.

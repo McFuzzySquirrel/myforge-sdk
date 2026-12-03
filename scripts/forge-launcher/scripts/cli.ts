@@ -10,7 +10,7 @@ import { REDERIVE_STEPS, type RederiveStepId } from "./rederive-state.ts";
 import { AUTHORING_STAGES, isRunnerChoice, loadAuthoringConfig, saveAuthoringConfig, type AuthoringModels, type AuthoringOptions, type AuthoringRunnerChoice } from "./authoring-config.ts";
 import { readAuthoringInventory, refreshAuthoringInventory, resolveAuthoringModel } from "./authoring-inventory.ts";
 import { detectRepoRoot } from "./paths.ts";
-import { runSdkPrdAuthoring } from "./console/sdk-authoring-cli.ts";
+import { runSdkFeaturePrdAuthoring, runSdkPrdAuthoring } from "./console/sdk-authoring-cli.ts";
 import { PromptCancelled, prompts } from "./prompts.ts";
 import { checkForUpdate, printUpdateNotice } from "./update-check.ts";
 
@@ -44,6 +44,7 @@ Usage:
   forge-launcher feature-increment [--repo <path>] [--prompt <text>] [--run] # author, update team, compile, optionally run
   forge-launcher feature-increment-continue [--repo <path>] # update team and compile after interactive feature authoring
   forge-launcher sdk-prd [--repo <path>]       # experimental interactive Copilot SDK PRD interview
+  forge-launcher sdk-feature-prd --prompt <text> [--repo <path>] # experimental SDK feature authoring
   forge-launcher compile-manifest [--repo <path>]  # headless: team → execution manifest
   forge-launcher rederive [--repo <path>] [--from team|skills|manifest]
                                 # headless chain: team → project skills → manifest
@@ -57,7 +58,7 @@ Launcher options:
   --skills-model <id|inherit>  Select the skills authoring model.
   --runner <copilot|opencode|claude|copilot-sdk|inherit>
                       Select the authoring runner (inherit uses the harness rule).
-                      copilot-sdk is experimental and supports only interactive PRD authoring.
+                      copilot-sdk is experimental and supports interactive PRD and feature-PRD authoring.
   --non-interactive   Skip all interactive prompts (requires env vars; see docs/forge-launcher.md).
   --headless          Drive the queued skill directly from the terminal via
                       'opencode run --auto' or 'copilot -p --yolo' instead of opening a CLI.
@@ -153,6 +154,32 @@ async function main(): Promise<number> {
     }
     await resolveAuthoringModel(repo, "prd", "copilot-sdk", models);
     await runSdkPrdAuthoring(repo);
+    return 0;
+  }
+
+  if (args[0] === "sdk-feature-prd") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-feature-prd only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    let featurePrompt: string | undefined;
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "--prompt") {
+        const value = args[++i];
+        if (!value) throw new Error("--prompt requires a feature description.");
+        featurePrompt = value;
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-feature-prd --prompt <text> [--repo <path>] [--prd-model <id|inherit>]  # interactive; SDK default model\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    if (!featurePrompt?.trim()) throw new Error("sdk-feature-prd requires --prompt <text>.");
+    await resolveAuthoringModel(repo, "prd", "copilot-sdk", models);
+    await runSdkFeaturePrdAuthoring(featurePrompt, repo);
     return 0;
   }
 
