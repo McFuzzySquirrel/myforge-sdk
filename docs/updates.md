@@ -4,6 +4,17 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.140
+
+### Resume interrupted SDK authoring sessions
+
+- Print SDK authoring session IDs and add `forge-launcher sdk-resume` to
+  continue an interrupted interview through the pinned SDK.
+- Keep pending tool work interrupted and reject transcript repair on resume;
+  operators must review the session history and approve new requests.
+
+---
+
 ## December 2026 - v3.139
 
 ### Continue SDK feature increments in the Console

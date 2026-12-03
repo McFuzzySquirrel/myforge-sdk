@@ -31,15 +31,22 @@ import {
   validateSdkTeamAuthoring,
 } from "../launcher.ts";
 import { assertSupportedSdkNodeRuntime, sdkRuntimeEnvironment } from "../sdk-runtime-env.ts";
-import { runSdkFeaturePrdInterview, runSdkPrdInterview, runSdkSkillsInterview, runSdkTeamInterview } from "./sdk-interview.ts";
+import {
+  runSdkFeaturePrdInterview,
+  runSdkPrdInterview,
+  runSdkResumeInterview,
+  runSdkSkillsInterview,
+  runSdkTeamInterview,
+  type SdkInterviewClient,
+} from "./sdk-interview.ts";
 
-type SdkInterviewClient = Pick<import("@microsoft/copilot-sdk").CopilotClient, "createSession">;
 type InterviewIo = { ask(question: string): Promise<string>; write(text: string): void };
+type InterviewRunner = (client: SdkInterviewClient, directories: string[], io: InterviewIo) => Promise<void>;
 
 async function runSdkInteractiveAuthoring(
   repoRoot: string,
-  requiredSkill: string,
-  interview: (client: SdkInterviewClient, directories: string[], io: InterviewIo) => Promise<void>,
+  requiredSkill: string | null,
+  interview: InterviewRunner,
 ): Promise<void> {
   if (process.env.FORGE_RUN_WITH?.trim() === "stub") {
     throw new Error("FORGE_RUN_WITH=stub is an offline lock; SDK authoring will not start.");
@@ -47,7 +54,7 @@ async function runSdkInteractiveAuthoring(
   assertSupportedSdkNodeRuntime();
   const directories = [".github/skills", ".agents/skills", ".claude/skills", ".opencode/skills"]
     .map((directory) => join(repoRoot, directory)).filter(existsSync);
-  if (!directories.some((directory) => existsSync(join(directory, requiredSkill, "SKILL.md")))) {
+  if (requiredSkill && !directories.some((directory) => existsSync(join(directory, requiredSkill, "SKILL.md")))) {
     throw new Error(`The ${requiredSkill} skill was not found. Bootstrap this project before starting the interview.`);
   }
   const { CopilotClient, RuntimeConnection } = await import("@microsoft/copilot-sdk");
@@ -242,6 +249,23 @@ export async function runSdkPrdAuthoring(repoRoot = process.cwd()): Promise<void
     const outputs = await validateAuthoredPrd(repoRoot);
     recordValidatedPrd(repoRoot, outputs);
   });
+}
+
+export async function runSdkResumeAuthoring(sessionId: string, repoRoot = process.cwd()): Promise<void> {
+  const id = sessionId.trim();
+  if (!id) throw new Error("SDK resume requires a session ID.");
+  const root = path.resolve(repoRoot);
+  await runSdkInteractiveAuthoring(
+    root,
+    null,
+    (client, directories, io) => runSdkResumeInterview(
+      client,
+      root,
+      directories,
+      io,
+      id,
+    ),
+  );
 }
 
 export async function runSdkFeaturePrdAuthoring(featurePrompt: string, repoRoot = process.cwd()): Promise<void> {
@@ -439,7 +463,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
             ? runSdkSkillsAuthoring(repoRoot)
             : mode === "feature-increment-continue" && !featurePrompt
               ? runSdkFeatureIncrementContinue(repoRoot)
-            : Promise.reject(new Error("Usage: sdk-authoring-cli [feature-prd --prompt <text>] | [team|skills|feature-increment-continue] [--repo <path>]"));
+              : Promise.reject(new Error("Usage: sdk-authoring-cli [feature-prd --prompt <text>] | [team|skills|feature-increment-continue] [--repo <path>]"));
   void run.catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

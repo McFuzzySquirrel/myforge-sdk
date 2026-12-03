@@ -51,8 +51,10 @@ unverified until clean-install/runtime evidence is available.
 - The launcher and Console offer the Copilot SDK as an explicit opt-in
   authoring runner. PRD, feature-PRD, team, and project-skill interviews are
   available through the supported CLI/Console routes. Feature-increment
-  continuation remains unsupported, and unsupported SDK journeys do not fall
-  back to a classic runner.
+  continuation now validates its PRD/team prerequisites, runs team and skills
+  authoring, and compiles the manifest through the Console Terminal; broader
+  existing-project compatibility and parity evidence remain open. Unsupported
+  SDK journeys do not fall back to a classic runner.
 
 ## Reviewed decisions and release guardrails
 
@@ -132,7 +134,7 @@ conditional follow-up within the Phase 5 plan.
 |---|---|
 | 0 — Requirements and parity | Complete — reviewed requirements and canonical validation recorded. |
 | 1 — Runtime boundary | Complete — focused lifecycle, permission, and runtime checks passed. |
-| 2 — Authoring parity | In progress — deliberate selection is implemented; approved authoring journeys remain incomplete. |
+| 2 — Authoring parity | In progress — selection and several opt-in authoring slices are implemented; broader existing-project compatibility, session lifecycle evidence, and parity remain open. |
 | 3 — Engine parity | Not started beyond the existing proof. |
 | 4 — Acceptance | Broader release evidence is not run. |
 | 5 — Release and cutover | Not started; no cutover decision recorded. |

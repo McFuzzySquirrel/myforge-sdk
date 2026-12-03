@@ -1,18 +1,21 @@
-import type { CopilotClient } from "@microsoft/copilot-sdk";
+import type { CopilotClient, CreateSessionOptions } from "@microsoft/copilot-sdk";
 
 interface SdkInterviewJourney {
   opening: string;
   prompt: string;
 }
 
+export type SdkInterviewClient = Pick<CopilotClient, "createSession"> & Partial<Pick<CopilotClient, "resumeSession">>;
+
 async function runSdkInterview(
-  client: Pick<CopilotClient, "createSession">,
+  client: SdkInterviewClient,
   repoRoot: string,
   directories: string[],
   io: { ask(question: string): Promise<string>; write(text: string): void },
   journey: SdkInterviewJourney,
+  resumeSessionId?: string,
 ): Promise<void> {
-  const session = await client.createSession({
+  const config: CreateSessionOptions = {
     workingDirectory: repoRoot,
     enableConfigDiscovery: true,
     skills: { directories },
@@ -39,7 +42,17 @@ async function runSdkInterview(
         }
       },
     },
-  });
+  };
+  if (resumeSessionId && !client.resumeSession) {
+    throw new Error("The Copilot SDK client does not support session resume.");
+  }
+  const session = resumeSessionId
+    ? await client.resumeSession!(resumeSessionId, {
+        ...config,
+        allowTranscriptRecovery: false,
+        continuePendingWork: false,
+      })
+    : await client.createSession(config);
   try {
     let streamed = false;
     let errorMessage: string | undefined;
@@ -48,8 +61,11 @@ async function runSdkInterview(
       io.write(event.data.deltaContent);
     });
     session.on("session.error", (event) => { errorMessage = event.data.message; });
+    io.write(`SDK session ID: ${session.sessionId}\nTo resume: forge-launcher sdk-resume --session-id ${session.sessionId} --repo <path>\n`);
     io.write(`${journey.opening} Tool requests require your approval. Type /exit to end.\n`);
-    let prompt = journey.prompt;
+    let prompt = resumeSessionId
+      ? "Continue this interrupted authoring session. Summarize what was completed and what remains, then wait for my instruction before making further changes."
+      : journey.prompt;
     for (;;) {
       streamed = false;
       errorMessage = undefined;
@@ -71,7 +87,7 @@ async function runSdkInterview(
 }
 
 export function runSdkPrdInterview(
-  client: Pick<CopilotClient, "createSession">,
+  client: SdkInterviewClient,
   repoRoot: string,
   directories: string[],
   io: { ask(question: string): Promise<string>; write(text: string): void },
@@ -83,7 +99,7 @@ export function runSdkPrdInterview(
 }
 
 export function runSdkFeaturePrdInterview(
-  client: Pick<CopilotClient, "createSession">,
+  client: SdkInterviewClient,
   repoRoot: string,
   directories: string[],
   io: { ask(question: string): Promise<string>; write(text: string): void },
@@ -95,8 +111,23 @@ export function runSdkFeaturePrdInterview(
   });
 }
 
+export function runSdkResumeInterview(
+  client: SdkInterviewClient,
+  repoRoot: string,
+  directories: string[],
+  io: { ask(question: string): Promise<string>; write(text: string): void },
+  sessionId: string,
+): Promise<void> {
+  const id = sessionId.trim();
+  if (!id) throw new Error("SDK resume requires a session ID.");
+  return runSdkInterview(client, repoRoot, directories, io, {
+    opening: "Resuming an experimental Copilot SDK authoring session using the SDK default model.",
+    prompt: "",
+  }, id);
+}
+
 export function runSdkTeamInterview(
-  client: Pick<CopilotClient, "createSession">,
+  client: SdkInterviewClient,
   repoRoot: string,
   directories: string[],
   io: { ask(question: string): Promise<string>; write(text: string): void },
@@ -109,7 +140,7 @@ export function runSdkTeamInterview(
 }
 
 export function runSdkSkillsInterview(
-  client: Pick<CopilotClient, "createSession">,
+  client: SdkInterviewClient,
   repoRoot: string,
   directories: string[],
   io: { ask(question: string): Promise<string>; write(text: string): void },

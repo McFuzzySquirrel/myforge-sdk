@@ -4,8 +4,8 @@ import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CopilotClient, CreateSessionOptions } from "@microsoft/copilot-sdk";
-import { runSdkFeaturePrdInterview, runSdkPrdInterview } from "./console/sdk-interview.ts";
+import type { CopilotClient, CreateSessionOptions, ResumeSessionOptions } from "@microsoft/copilot-sdk";
+import { runSdkFeaturePrdInterview, runSdkPrdInterview, runSdkResumeInterview } from "./console/sdk-interview.ts";
 import { sdkRuntimeEnvironment } from "./sdk-runtime-env.ts";
 
 test("SDK interview handles approval, questions and multiple conversation turns", async () => {
@@ -45,6 +45,102 @@ test("SDK interview handles approval, questions and multiple conversation turns"
   assert.match(prompts[0]!, /forge-build-prd/);
   assert.equal(prompts[1], "use TypeScript");
   assert.ok(output.some((text) => text.includes("Question from assistant")));
+  assert.equal(disconnected, true);
+});
+
+test("SDK interview streams assistant deltas without duplicating the completed response", async () => {
+  const output: string[] = [];
+  const handlers = new Map<string, (event: never) => void>();
+  let disconnected = false;
+  const client = {
+    createSession: async () => ({
+      on: (name: string, handler: (event: never) => void) => {
+        handlers.set(name, handler);
+        return () => {};
+      },
+      disconnect: async () => { disconnected = true; },
+      sendAndWait: async () => {
+        handlers.get("assistant.message_delta")?.({ data: { deltaContent: "streamed response" } } as never);
+        return { data: { content: "complete response" } };
+      },
+    }),
+  } as unknown as Pick<CopilotClient, "createSession">;
+
+  await runSdkPrdInterview(client, "/project", [], {
+    ask: async () => "/exit",
+    write: (text) => output.push(text),
+  });
+
+  assert.ok(output.includes("streamed response"));
+  assert.ok(!output.includes("complete response"));
+  assert.equal(disconnected, true);
+});
+
+test("SDK interview fails on session errors or missing assistant responses", async (t) => {
+  for (const failure of ["session error", "missing response"] as const) {
+    await t.test(failure, async () => {
+      const handlers = new Map<string, (event: never) => void>();
+      let disconnected = false;
+      const client = {
+        createSession: async () => ({
+          on: (name: string, handler: (event: never) => void) => {
+            handlers.set(name, handler);
+            return () => {};
+          },
+          disconnect: async () => { disconnected = true; },
+          sendAndWait: async () => {
+            if (failure === "session error") {
+              handlers.get("session.error")?.({ data: { message: "runtime failed" } } as never);
+              return { data: { content: "must not report success" } };
+            }
+            return undefined;
+          },
+        }),
+      } as unknown as Pick<CopilotClient, "createSession">;
+
+      await assert.rejects(runSdkPrdInterview(client, "/project", [], {
+        ask: async () => "/exit",
+        write: () => {},
+      }), failure === "session error" ? /runtime failed/ : /returned no assistant response/);
+      assert.equal(disconnected, true);
+    });
+  }
+});
+
+test("SDK interview resumes explicitly without replaying pending work", async () => {
+  const output: string[] = [];
+  const prompts: string[] = [];
+  let resumedId: string | undefined;
+  let resumeConfig: ResumeSessionOptions | undefined;
+  let disconnected = false;
+  const client = {
+    createSession: async () => { throw new Error("resume must not create a new session"); },
+    resumeSession: async (sessionId: string, config: ResumeSessionOptions) => {
+      resumedId = sessionId;
+      resumeConfig = config;
+      return {
+        sessionId,
+        on: () => () => {},
+        disconnect: async () => { disconnected = true; },
+        sendAndWait: async ({ prompt }: { prompt: string }) => {
+          prompts.push(prompt);
+          return { data: { content: "Session summary" } };
+        },
+      };
+    },
+  } as unknown as Pick<CopilotClient, "createSession" | "resumeSession">;
+
+  await runSdkResumeInterview(client, "/project", ["/project/.agents/skills"], {
+    ask: async () => "/exit",
+    write: (text) => output.push(text),
+  }, "session-456");
+
+  assert.equal(resumedId, "session-456");
+  assert.equal(resumeConfig?.workingDirectory, "/project");
+  assert.equal(resumeConfig?.allowTranscriptRecovery, false);
+  assert.equal(resumeConfig?.continuePendingWork, false);
+  assert.match(prompts[0]!, /Continue this interrupted authoring session/);
+  assert.ok(output.some((text) => text.includes("SDK session ID: session-456")));
   assert.equal(disconnected, true);
 });
 

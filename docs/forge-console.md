@@ -98,6 +98,10 @@ existing PRD and generated agent team are required. Idea authoring remains
 unsupported and fails without starting a classic runner. No verified SDK model
 inventory is available: configured PRD, team, or skills model overrides are
 rejected, and unconfigured sessions use the SDK default model.
+SDK interviews print a session ID; resume one from a shell with
+`forge-launcher sdk-resume --session-id <id> [--repo <path>]`. Pending tool
+work is treated as interrupted rather than replayed; review the transcript and
+approve any new requests interactively.
 The SDK needs Node.js `^20.19.0 ||
 >=22.12.0`, a supported runtime platform, Copilot authentication and network
 access. It is not a sandbox; see [SDK limitations](workflow-engine.md#experimental-copilot-sdk).

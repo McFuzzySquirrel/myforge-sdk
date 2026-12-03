@@ -801,6 +801,24 @@ test("settings CLI saves and clears the authoring runner", (t) => {
   assert.equal(loadAuthoringConfig(repo).runner, undefined);
 });
 
+test("SDK resume CLI exposes the resume command and requires an explicit session ID", (t) => {
+  const repo = fixture(t);
+  const invoke = (args: string[]) => execFileSync(process.execPath, ["--import", "tsx", AUTHORING_CLI, ...args], {
+    encoding: "utf8", env: { ...process.env },
+  });
+  assert.match(invoke(["sdk-resume", "--help"]), /sdk-resume --session-id <id>/);
+
+  let failure: { status?: number; stdout?: string; stderr?: string } | undefined;
+  try {
+    invoke(["sdk-resume", "--repo", repo]);
+  } catch (error) {
+    failure = error as { status?: number; stdout?: string; stderr?: string };
+  }
+  assert.ok(failure, "expected a non-zero exit without a session ID");
+  assert.notEqual(failure.status, 0);
+  assert.match(`${failure.stdout ?? ""}${failure.stderr ?? ""}`, /sdk-resume requires --session-id/);
+});
+
 test("draft-prd with an SDK runner gives the explicit interactive SDK command", async (t) => {
   const repo = fixture(t);
   const output: string[] = [];

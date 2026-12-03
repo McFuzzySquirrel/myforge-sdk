@@ -14,6 +14,7 @@ import {
   runSdkFeatureIncrementContinue,
   runSdkFeaturePrdAuthoring,
   runSdkPrdAuthoring,
+  runSdkResumeAuthoring,
   runSdkSkillsAuthoring,
   runSdkTeamAuthoring,
 } from "./console/sdk-authoring-cli.ts";
@@ -54,6 +55,7 @@ Usage:
   forge-launcher sdk-team [--repo <path>]       # experimental interactive Copilot SDK team generation
   forge-launcher sdk-skills [--repo <path>]     # experimental interactive Copilot SDK project-skill generation
   forge-launcher sdk-feature-increment-continue [--repo <path>] # interactive SDK team/skills, then compile manifest
+  forge-launcher sdk-resume --session-id <id> [--repo <path>] # resume an interrupted SDK authoring session
   forge-launcher compile-manifest [--repo <path>]  # headless: team → execution manifest
   forge-launcher rederive [--repo <path>] [--from team|skills|manifest]
                                 # headless chain: team → project skills → manifest
@@ -246,6 +248,31 @@ async function main(): Promise<number> {
       } else throw new Error(`Unknown option: ${args[i]}`);
     }
     await runSdkFeatureIncrementContinue(repo);
+    return 0;
+  }
+
+  if (args[0] === "sdk-resume") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-resume only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    let sessionId: string | undefined;
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "--session-id") {
+        const value = args[++i];
+        if (!value) throw new Error("--session-id requires an ID.");
+        sessionId = value;
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-resume --session-id <id> [--repo <path>]  # resume an interrupted SDK authoring session\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    if (!sessionId?.trim()) throw new Error("sdk-resume requires --session-id <id>.");
+    await runSdkResumeAuthoring(sessionId, repo);
     return 0;
   }
 

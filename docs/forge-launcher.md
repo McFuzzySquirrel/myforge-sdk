@@ -121,6 +121,7 @@ forge-launcher sdk-prd [--repo <path>] [--prd-model <id|inherit>]
 forge-launcher sdk-feature-prd --prompt "Describe the feature" [--repo <path>] [--prd-model <id|inherit>]
 forge-launcher sdk-team [--repo <path>] [--team-model <id|inherit>]
 forge-launcher sdk-skills [--repo <path>] [--skills-model <id|inherit>]
+forge-launcher sdk-resume --session-id <id> [--repo <path>]
 forge-launcher draft-team --repo <path> [model flags]
 forge-launcher feature-prd --repo <path> --prompt "Describe the feature"
 forge-launcher feature-increment --repo <path> --prompt "Describe the increment"
@@ -291,9 +292,14 @@ generated packages, records stage state, and refuses changes to protected
 inputs, unrelated packages, or compiler/engine-owned artifacts. Team and
 skills authoring are also available as Console Terminal targets when the
 Copilot SDK runner is selected; other runner selections fail explicitly.
-Feature-increment team updates and end-to-end SDK continuation remain
-unsupported; explicitly select a classic runner for those stages. The SDK does
-not expose a verified
+SDK feature-increment continuation is available through the Console Overview
+or `forge-launcher sdk-feature-increment-continue`; it requires an existing
+PRD and generated team, validates the feature, runs team and skills interviews,
+and compiles the manifest without starting the engine. Review the manifest and
+changed tasks before execution. SDK interviews print a session ID that can be
+resumed with `forge-launcher sdk-resume --session-id <id> [--repo <path>]`.
+Resume does not replay pending tool work or repair a damaged transcript; those
+outcomes must be reviewed before continuing. The SDK does not expose a verified
 authoring-model inventory; configured PRD, team, or skills model overrides
 therefore fail explicitly instead of being ignored, and an unconfigured
 session uses the SDK default model. Idea and other unsupported authoring
