@@ -638,6 +638,13 @@ function headlessEnvFor(stage: AuthoringStage | undefined, runner: AuthoringRunn
   return { FORGE_HEADLESS: "1" };
 }
 
+export async function validateSdkTeamAuthoring(repoDir: string): Promise<string[]> {
+  return withLauncherSession({ nonInteractive: true }, async () => {
+    setupStateForRepo(path.resolve(repoDir));
+    return validateAuthoringOutputs("team", "forge-build-agent-team", new Set(), { runner: "copilot-sdk" });
+  });
+}
+
 /**
  * Runs a skill invocation headlessly. Returns true when the skill was found and
  * executed (exit 0), false when the skill file is missing from the harness dir.

@@ -94,3 +94,16 @@ export function runSdkFeaturePrdInterview(
     prompt: `Use the forge-build-feature-prd skill. I want to add ${featurePrompt} to this project. Analyze the existing PRD, features, codebase and team, interview me for any gaps, then author the new canonical feature under docs/features/ and register it in the PRD feature table. Run validate-prd and commit only if I approve. Do not generate agents or skills, compile a manifest, or start the engine.`,
   });
 }
+
+export function runSdkTeamInterview(
+  client: Pick<CopilotClient, "createSession">,
+  repoRoot: string,
+  directories: string[],
+  io: { ask(question: string): Promise<string>; write(text: string): void },
+  teamPrompt: string,
+): Promise<void> {
+  return runSdkInterview(client, repoRoot, directories, io, {
+    opening: "Experimental Copilot SDK agent-team generation using the SDK default model.",
+    prompt: `${teamPrompt}\n\nWork interactively: ask me about unresolved ownership or requirement ambiguities before writing. Preserve unaffected existing agents, do not create or modify skill packages or compiler/engine artifacts, and do not commit. After generation, summarize the proposed team and handoff for my review.`,
+  });
+}

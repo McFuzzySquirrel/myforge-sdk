@@ -86,11 +86,14 @@ authoring** then **Author a feature** in Terminal, or run
 `forge-launcher sdk-feature-prd --prompt "Describe the feature" [--repo <path>]`.
 Feature authoring records the existing feature set before the interview, then
 requires a changed feature document and canonical PRD validation. SDK-backed
-team/skills continuation is not implemented yet; until then, choose a classic
-runner explicitly before using `feature-increment-continue`. Idea, team,
-skills, and other unsupported SDK targets fail explicitly without starting a
-classic runner. No verified SDK model inventory is available: configured PRD
-model overrides are rejected, and unconfigured interviews use the SDK default model.
+feature-increment continuation is not implemented yet; until then, choose a
+classic runner explicitly before using `feature-increment-continue`. SDK team
+generation is available separately through `forge-launcher sdk-team
+--repo <path>`; it is not yet exposed as a Console Terminal target. Idea,
+project-skill, feature-increment team updates, and other unsupported SDK
+targets fail explicitly without starting a classic runner. No verified SDK
+model inventory is available: configured PRD or team model overrides are
+rejected, and unconfigured sessions use the SDK default model.
 The SDK needs Node.js `^20.19.0 ||
 >=22.12.0`, a supported runtime platform, Copilot authentication and network
 access. It is not a sandbox; see [SDK limitations](workflow-engine.md#experimental-copilot-sdk).

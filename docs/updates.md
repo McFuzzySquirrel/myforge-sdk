@@ -4,6 +4,18 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.136
+
+### Add opt-in SDK team generation
+
+- Add `forge-launcher sdk-team` for interactive team generation from a
+  validated PRD, with output validation, authoring-state recording, and
+  protection for PRD inputs, skill packages, and compiler/engine artifacts.
+- Keep project-skill generation and feature-increment continuation explicitly
+  unsupported on the SDK path.
+
+---
+
 ## December 2026 - v3.135
 
 ### Add SDK-backed feature authoring

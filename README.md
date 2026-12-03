@@ -7,14 +7,14 @@
 
 > MyForge turns an idea into a reviewed PRD, a specialist agent team, and an autonomous build.
 
-**Latest: v3.135** — see [docs/updates.md](docs/updates.md) for change notes.
+**Latest: v3.136** — see [docs/updates.md](docs/updates.md) for change notes.
 
 MyForge SDK is a separate experimental continuation of
 [classic MyForge](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge),
 created to explore Copilot SDK-based authoring and execution. It starts from
 the classic codebase and retains its existing harnesses and defaults: the SDK
-interview and task adapter are **opt-in**, not a replacement for classic
-flows. The product and launcher still use the MyForge and `forge-launcher`
+interview, team authoring command, and task adapter are **opt-in**, not a
+replacement for classic flows. The product and launcher still use the MyForge and `forge-launcher`
 names; this repository is not a separately published npm package.
 
 The proof has completed a live Console PRD interview and a small SDK-backed
