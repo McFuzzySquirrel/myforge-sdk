@@ -1,7 +1,9 @@
 # Phase 4 — End-to-end and platform acceptance
 
 - **Main plan:** [MyForge SDK conversion plan](../sdk-conversion-plan.md)
-- **Status:** Planned; broader live acceptance is not run.
+- **Status:** In progress; reviewed scope, classic regressions, and offline
+  package checks are recorded. Live scenarios and the platform matrix are not
+  run; dependency advisories remain open.
 - **Dependency:** Phase 3 exit gate.
 
 ## Purpose and traceability
@@ -25,7 +27,7 @@ the results.
 
 ## Checklist
 
-- [ ] **P4-01** Confirm Phase 0 has defined the journeys, environments, platform matrix,
+- [x] **P4-01** Confirm Phase 0 has defined the journeys, environments, platform matrix,
   and migration/resume cases eligible for acceptance.
 - [ ] **P4-02** Use an explicitly disposable fresh project for the live interview,
   review, team/skill generation, manifest compilation, validated build, and
@@ -35,11 +37,11 @@ the results.
 - [ ] **P4-04** Exercise reviewed existing-project compatibility/resume cases against a
   representative project; verify saved settings, completed task IDs, and
   history are preserved, with no automatic migration.
-- [ ] **P4-05** Verify classic harnesses and defaults remain usable.
+- [x] **P4-05** Verify classic harnesses and defaults remain usable.
 - [ ] **P4-06** Test clean installation and execution only for the approved candidate
   Node/OS/native-runtime matrix; do not claim support for untested
   combinations.
-- [ ] **P4-07** Run affected package typechecks and suites and review dependency
+- [x] **P4-07** Run affected package typechecks and suites and review dependency
   advisories.
 - [ ] **P4-08** Record commands, MyForge/SDK/runtime versions, OS/architecture, scenario
   outcomes, evidence links, and known gaps in `sdk-release-evidence.md`.
@@ -112,12 +114,12 @@ the release decision.
 
 | Checklist item | Outcome | Evidence | Limitation / open issue |
 |---|---|---|---|
-| P4-01 | Not started | Not recorded | Phase 0 decisions establish the candidate matrix and scenarios; implementation evidence remains pending. |
+| P4-01 | Confirmed | [Phase 0 reviewed baseline](phase-0-requirements-and-parity.md#operator-decisions-recorded) | Candidate journeys, Node/platform matrix, and existing-project compatibility/resume cases are defined and approved; approval is not execution evidence. |
 | P4-02 | Not run | [Release evidence template](../sdk-release-evidence.md) | Template currently records live scenarios as not run. |
 | P4-03 | Not run | [Release evidence template](../sdk-release-evidence.md) | Incremental, failure/recovery, and human-review evidence absent. |
 | P4-04 | Not run | [Release evidence template](../sdk-release-evidence.md) | Reviewed compatibility/resume scenarios must preserve state; no automatic migration. |
-| P4-05 | Not run | [Release evidence template](../sdk-release-evidence.md) | Classic regression outcomes not recorded. |
+| P4-05 | Passed (local regression suites) | `npm test --prefix scripts/forge-launcher` (393 passed, 1 skipped) includes classic runner defaults in [`launcher.test.ts`](../../scripts/forge-launcher/scripts/launcher.test.ts#L238); `npm test --prefix templates/skills/forge-execution-adapter` passed (51 tests). | Local suites only; no live classic workflow was run. |
 | P4-06 | Not run | [Release evidence template](../sdk-release-evidence.md) | Candidate matrix selected; support remains unverified. |
-| P4-07 | Not recorded for this phase | Not recorded | Record package-level outcomes when acceptance begins. |
+| P4-07 | Checks passed; advisories open | Launcher: typecheck, tests (393 passed, 1 skipped), and build passed; execution adapter: typecheck and tests passed (51 passed); workflow engine: typecheck and tests passed (331 passed, 7 skipped). `npm audit` reported no findings for the execution adapter, but found direct `cross-spawn` critical advisories in the launcher and engine (GHSA-ghv9-86vm-4v8m) and a direct `ws` high advisory in the launcher (GHSA-37g9-w4hg-h9qr); fixes are available. | Dependency updates were not made in this acceptance slice. The unresolved critical/high advisories block release acceptance until resolved or explicitly dispositioned. |
 | P4-08 | Not run | [Release evidence template](../sdk-release-evidence.md) | Template environment/scenario fields remain not run. |
 | P4-09 | Not run | Not recorded | Inspect before evidence is committed. |

@@ -138,7 +138,7 @@ conditional follow-up within the Phase 5 plan.
 | 1 — Runtime boundary | Complete — focused lifecycle, permission, and runtime checks passed. |
 | 2 — Authoring parity | Complete — supported opt-in journeys, existing-project safeguards, session boundaries, and regressions verified by the full launcher suite. |
 | 3 — Engine parity | Complete — P3-01 through P3-08 passed synthetic SDK/engine checks. Authenticated live recovery and classic-versus-SDK service comparison were not run; broader acceptance remains in Phase 4. |
-| 4 — Acceptance | Broader release evidence is not run. |
+| 4 — Acceptance | In progress — reviewed scope, classic regression suites, and offline package checks are recorded; live scenarios/platform matrix are not run, and dependency advisories remain open. |
 | 5 — Release and cutover | Not started; no cutover decision recorded. |
 
 The existing one-interview/one-task proof remains a starting point only. It
