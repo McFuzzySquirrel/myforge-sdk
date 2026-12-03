@@ -1,7 +1,8 @@
 # MyForge SDK conversion plan
 
-**Status:** Requirements drafted for review; implementation has not started
-beyond the existing proof.
+**Status:** Phases 0–1 are complete; Phase 2 is in progress. Deliberate SDK
+runner selection is implemented, while the approved authoring journeys remain
+incomplete.
 
 ## Goal and boundaries
 
@@ -19,14 +20,16 @@ after the release gate below. BYOK configuration is out of scope.
 
 This plan is the roadmap and phase-status overview, not a second requirements
 source. Canonical acceptance requirements live in the
-[PRD](PRD.md) and [feature contracts](features/), which remain drafts until
-operator review. The detailed, checkable work and execution evidence for each
-phase live in the linked
+[PRD](PRD.md) and [feature contracts](features/); their implementation baseline
+was operator-reviewed in Phase 0. The detailed, checkable work and execution
+evidence for each phase live in the linked
 [phase plans](sdk-conversion/). Do not hand-edit generated execution manifests.
 
-The canonical validator is reported as passing in the current draft; the
-invocation and result artifact are not recorded here. Operator review and the
-exact verified platform matrix remain outstanding.
+The canonical validator was rerun on 2026-12-03 and passes for the reviewed
+baseline; the command and outcome are recorded in
+[Phase 0 evidence](sdk-conversion/phase-0-requirements-and-parity.md#execution-evidence).
+The candidate test matrix is recorded; exact platform support remains
+unverified until clean-install/runtime evidence is available.
 
 ## Starting point
 
@@ -49,26 +52,31 @@ exact verified platform matrix remain outstanding.
   interview is a dedicated Console terminal path, not a general replacement
   for other authoring stages.
 
-## Decisions before implementation
+## Reviewed decisions and release guardrails
 
-Record the answers in reviewed requirements or an ADR before the affected
-milestone; do not silently change behavior to resolve them:
+The operator reviewed the Phase 0 baseline on 2026-12-03. The decisions are
+recorded in the [PRD](PRD.md) and
+[Phase 0 evidence](sdk-conversion/phase-0-requirements-and-parity.md#operator-decisions-recorded).
+They do not establish parity, platform support, or release readiness.
 
-1. **Parity scope:** which classic user journeys and harness/platform
-   combinations must the SDK alternative support for its first release?
-2. **Permissions:** what consent and policy are appropriate for interactive
-   and unattended tool requests? The existing unattended opt-in auto-approves
-   requests; changing that policy requires an explicit migration decision.
-3. **Models and usage:** which model-selection and usage capabilities are
-   available from the pinned SDK/runtime, and how should unsupported values be
-   exposed without inventing costs or silently switching models?
-4. **Distribution and cutover:** which Node and native platforms are supported,
-   how will the package be distributed, and when, if ever, should the SDK
-   become the default? Existing projects and settings must not be silently
-   migrated.
+1. **Parity scope:** implement the reviewed draft matrix, including the
+   authoring journeys, deliberate SDK selection, and engine parity through
+   normal gates.
+2. **Permissions:** preserve ADR-082 interactive approval and explicit
+   autonomous adapter selection for unattended tool auto-approval.
+3. **Runtime, models, and usage:** retain the documented Node requirement;
+   test Linux x64, Linux arm64, Windows x64, macOS x64, and macOS arm64; claim
+   only verified combinations; expose only verified model features and keep
+   usage unavailable absent reliable evidence.
+4. **Existing projects and distribution:** preserve settings, completed task
+   IDs, and history without automatic migration; keep distribution within this
+   source repository.
+5. **Cutover:** keep SDK paths opt-in and classic defaults intact. Any default
+   change remains a separate release decision requiring explicit approval.
 
-These are operator decisions, not implementation-agent defaults. Phase 0 records
-the answers in reviewed requirements or an ADR before the affected phase starts.
+These are operator decisions, not implementation-agent defaults. They are
+recorded in the reviewed requirements; any later scope or default change
+requires explicit review before the affected work starts.
 
 ## Phase map
 
@@ -86,6 +94,16 @@ this planning work.
 | 3 | Prove engine and operational parity | Phase 2 | [Phase 3](sdk-conversion/phase-3-engine-parity.md) |
 | 4 | Run end-to-end and platform acceptance | Phase 3 | [Phase 4](sdk-conversion/phase-4-acceptance.md) |
 | 5 | Prepare release and decide cutover | Phase 4 | [Phase 5](sdk-conversion/phase-5-release-and-cutover.md) |
+
+### 4. End-to-end and platform acceptance
+
+The detailed acceptance checklist, validation commands, risks, and evidence
+links are maintained in [Phase 4](sdk-conversion/phase-4-acceptance.md).
+
+### 5. Release and decide cutover
+
+The release review and conditional cutover checklist are maintained in
+[Phase 5](sdk-conversion/phase-5-release-and-cutover.md).
 
 Phase 5 may produce a release that keeps SDK paths opt-in. A default change is
 not implied by acceptance. If explicitly approved, cutover is a separate,
@@ -110,9 +128,9 @@ conditional follow-up within the Phase 5 plan.
 
 | Phase | Status at plan update |
 |---|---|
-| 0 — Requirements and parity | Drafts exist; operator review and open decisions remain outstanding. |
-| 1 — Runtime boundary | Not started beyond the existing proof. |
-| 2 — Authoring parity | Not started beyond the existing proof. |
+| 0 — Requirements and parity | Complete — reviewed requirements and canonical validation recorded. |
+| 1 — Runtime boundary | Complete — focused lifecycle, permission, and runtime checks passed. |
+| 2 — Authoring parity | In progress — deliberate selection is implemented; approved authoring journeys remain incomplete. |
 | 3 — Engine parity | Not started beyond the existing proof. |
 | 4 — Acceptance | Broader release evidence is not run. |
 | 5 — Release and cutover | Not started; no cutover decision recorded. |

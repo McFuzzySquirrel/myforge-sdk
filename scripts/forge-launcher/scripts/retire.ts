@@ -190,6 +190,16 @@ export async function runRetire(options: RetireOptions = {}): Promise<number> {
     return runNode(path.join(preview, "inventory.mjs"), inventoryArgs, repo, env);
   }
 
+  const selection = selectAuthoringRunner(repo, harnessRoot, { runner: options.runner as AuthoringRunnerChoice | undefined }, env);
+  if (selection.runner === "stub") {
+    fail("The retirement skill needs a real harness runner; FORGE_RUN_WITH=stub is not supported.");
+    return 1;
+  }
+  if (selection.runner === "copilot-sdk") {
+    fail("The Copilot SDK is not supported for project retirement; select a classic runner.");
+    return 1;
+  }
+
   const installed = ensureSkillInstalled(repo, harnessRoot);
   if (!installed) {
     fail(`Could not install ${SKILL_NAME} into ${harnessRoot}/skills.`);
@@ -204,11 +214,6 @@ export async function runRetire(options: RetireOptions = {}): Promise<number> {
   fs.cpSync(path.join(installed, "scripts"), verifyScripts, { recursive: true });
 
   try {
-    const selection = selectAuthoringRunner(repo, harnessRoot, { runner: options.runner as AuthoringRunnerChoice | undefined }, env);
-    if (selection.runner === "stub") {
-      fail("The retirement skill needs a real harness runner; FORGE_RUN_WITH=stub is not supported.");
-      return 1;
-    }
     const invocation: AuthoringInvocation = { runner: selection.runner, source: "inherit" };
     const prompt = retirementPrompt(repo, harnessRoot, options);
     const args = authoringArgv(invocation, repo, prompt);

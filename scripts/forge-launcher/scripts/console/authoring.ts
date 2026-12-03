@@ -12,8 +12,8 @@ import { detectHarnessRoot, registryPath } from "./paths.ts";
  */
 export function selectedAuthoringRunner(repoRoot?: string, requested?: unknown): AuthoringRunner {
   if (requested !== undefined && requested !== null) {
-    if (requested !== "copilot" && requested !== "opencode" && requested !== "claude" && requested !== "stub") {
-      throw new Error("Authoring runner must be copilot, opencode, claude, or stub.");
+    if (requested !== "copilot" && requested !== "opencode" && requested !== "claude" && requested !== "copilot-sdk" && requested !== "stub") {
+      throw new Error("Authoring runner must be copilot, opencode, claude, copilot-sdk, or stub.");
     }
     return requested;
   }
@@ -32,6 +32,13 @@ export async function consoleAuthoringInventory(
 ) {
   const runner = selectedAuthoringRunner(repoRoot, requested);
   const location = repoRoot ?? authoringInventoryCache();
+  if (runner === "copilot-sdk") {
+    return {
+      runner,
+      models: [],
+      diagnostics: ["Copilot SDK does not expose a verified authoring model inventory; the SDK default is used unless a configured model makes the journey unsupported."],
+    };
+  }
   if (refresh) fs.mkdirSync(location, { recursive: true });
   const inventory = refresh
     ? await refreshAuthoringInventory(location, runner, probe)

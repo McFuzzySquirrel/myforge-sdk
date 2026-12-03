@@ -128,7 +128,7 @@ export function renderTerminal(container: HTMLElement): void {
   const mode = el("select", { "aria-label": "Session type" }, [
     el("option", { value: "harness" }, "Harness session"),
     el("option", { value: "authoring" }, "Interactive authoring"),
-    el("option", { value: "sdk-prd" }, "Experimental Copilot SDK PRD interview"),
+    el("option", { value: "sdk-prd" }, "Experimental Copilot SDK PRD interview (SDK default model)"),
   ]) as HTMLSelectElement;
   const target = el("select", { "aria-label": "Authoring session" }, [
     el("option", { value: "prd" }, "Author a Project brief"),

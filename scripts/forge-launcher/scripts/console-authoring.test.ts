@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { test, type TestContext } from "node:test";
 import { get } from "node:http";
-import { startConsoleServer } from "./console/server.ts";
+import { resolveTerminalCommand, startConsoleServer } from "./console/server.ts";
 import { RunController, type SpawnOptions } from "./console/control.ts";
 import { inferEngineHarness, repoPaths } from "./console/paths.ts";
 import { actions, setModelOverride, summary, tasks } from "./console/repo.ts";
@@ -15,6 +15,7 @@ import type { TaskRow } from "./console/types.ts";
 import { resolveResources } from "./resources.ts";
 import { currentJobForRepo } from "./console/jobs.ts";
 import { authoringConfigPath, saveAuthoringConfig } from "./authoring-config.ts";
+import { consoleAuthoringInventory } from "./console/authoring.ts";
 import { authoringReadiness, authoringStageIsCurrent, fingerprintFiles, saveAuthoringStage, stageInputFingerprint } from "./authoring-state.ts";
 import { writeFeatureFixture } from "./feature-fixture.ts";
 
@@ -51,11 +52,37 @@ test("authoring settings API is token-gated, validates shape, and clears to inhe
   assert.equal((await post({ version: 1, models: {}, runner: "claude" })).status, 200);
   assert.equal(JSON.parse(fs.readFileSync(authoringConfigPath(root), "utf8")).runner, "claude");
   assert.deepEqual(await fetch(url).then((r) => r.json()), { version: 1, models: {}, runner: "claude" });
+  assert.equal((await post({ version: 1, models: {}, runner: "copilot-sdk" })).status, 200);
+  assert.equal(JSON.parse(fs.readFileSync(authoringConfigPath(root), "utf8")).runner, "copilot-sdk");
   const config = { version: 1, models: { prd: "gpt-6-astra", team: "gpt-5.6-luna" } };
   assert.equal((await post(config)).status, 200);
   assert.deepEqual(JSON.parse(fs.readFileSync(authoringConfigPath(root), "utf8")), config);
   assert.equal((await post({ version: 1, models: {} })).status, 200);
   assert.deepEqual(await fetch(url).then((r) => r.json()), { version: 1, models: {} });
+});
+
+test("Console routes only SDK PRD authoring to the SDK and rejects unsupported targets or models", async (t) => {
+  const root = fixture(t);
+  saveAuthoringConfig(root, { version: 1, models: {}, runner: "copilot-sdk" });
+  const command = await resolveTerminalCommand({ type: "start", mode: "authoring", target: "prd" }, root);
+  assert.equal(command.cli, "copilot-sdk");
+  assert.match(command.args.join(" "), /sdk-authoring-cli\.(?:js|ts)/);
+  await assert.rejects(
+    resolveTerminalCommand({ type: "start", mode: "authoring", target: "idea" }, root),
+    /supports only the PRD interview; idea is unsupported/,
+  );
+  saveAuthoringConfig(root, { version: 1, models: { prd: "gpt-6-astra" }, runner: "copilot-sdk" });
+  await assert.rejects(
+    resolveTerminalCommand({ type: "start", mode: "authoring", target: "prd" }, root),
+    /Explicit prd model "gpt-6-astra" is unsupported/,
+  );
+});
+
+test("Console reports SDK model limitations instead of offering inherited inventory choices", async (t) => {
+  const root = fixture(t);
+  const inventory = await consoleAuthoringInventory(root, "copilot-sdk");
+  assert.deepEqual(inventory.models, []);
+  assert.match(inventory.diagnostics?.join(" ") ?? "", /does not expose a verified authoring model inventory/);
 });
 
 test("Project brief review saves only the current Project's PRD through the token-gated Console API", async (t) => {

@@ -302,9 +302,10 @@ const AUTHORING_SESSIONS: Record<AuthoringSessionTarget, AuthoringSessionSpec> =
   },
 };
 
-async function terminalCommand(request: TerminalStartRequest, repoRoot: string): Promise<{ cli: HarnessCliName | "copilot-sdk"; args: string[] }> {
+export async function resolveTerminalCommand(request: TerminalStartRequest, repoRoot: string): Promise<{ cli: HarnessCliName | "copilot-sdk"; args: string[] }> {
   if (request.mode === "harness") return harnessCli(repoRoot);
-  if (request.mode === "sdk-prd") {
+  if (request.mode === "sdk-prd" || (request.mode === "authoring" && selectedAuthoringRunner(repoRoot) === "copilot-sdk" && request.target === "prd")) {
+    await resolveAuthoringModel(repoRoot, "prd", "copilot-sdk");
     const js = fileURLToPath(new URL("./sdk-authoring-cli.js", import.meta.url));
     const ts = fileURLToPath(new URL("./sdk-authoring-cli.ts", import.meta.url));
     const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
@@ -313,6 +314,9 @@ async function terminalCommand(request: TerminalStartRequest, repoRoot: string):
   const spec = AUTHORING_SESSIONS[request.target];
   const runner = selectedAuthoringRunner(repoRoot);
   if (runner === "stub") throw new Error("Interactive sessions are unavailable for the stub runner.");
+  if (runner === "copilot-sdk") {
+    throw new Error(`Copilot SDK authoring currently supports only the PRD interview; ${request.target} is unsupported. No other runner was started.`);
+  }
   const model = (await resolveAuthoringModel(repoRoot, spec.stage, runner)).effectiveModel;
   const args = interactiveAuthoringArgv(runner, spec.message(request.prompt ?? ""), model);
   if (request.target === "feature-prd") recordFeatureIncrementHandoff(repoRoot);
@@ -874,6 +878,14 @@ export async function startConsoleServer(options: ConsoleServerOptions = {}): Pr
           if (target === "feature-prd" && !prompt) return sendJson(res, 400, { ok: false, message: "prompt is required" });
           const runner = selectedAuthoringRunner(currentRepo);
           if (runner === "stub") return sendJson(res, 400, { ok: false, message: "Interactive sessions are unavailable for the stub runner." });
+          if (runner === "copilot-sdk") {
+            return sendJson(res, 400, {
+              ok: false,
+              message: target === "prd"
+                ? "Copilot SDK PRD interviews must be started in the Console Terminal; other authoring targets are not supported yet."
+                : `Copilot SDK authoring currently supports only the PRD interview; ${target} is unsupported. No other runner was started.`,
+            });
+          }
           let model: string | undefined;
           try {
             model = (await resolveAuthoringModel(currentRepo, spec.stage, runner)).effectiveModel;
@@ -1048,7 +1060,7 @@ export async function startConsoleServer(options: ConsoleServerOptions = {}): Pr
     origin: externalUrl ?? url,
     enabled: options.allowExternalOpen === true,
     currentRepo: () => currentRepo,
-    resolveCommand: terminalCommand,
+    resolveCommand: resolveTerminalCommand,
   });
 
   await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));

@@ -2056,11 +2056,16 @@ async function resumeTeamStep(opts: ResumeOptions): Promise<boolean> {
  * points at the interactive session instead; the caller (a headless job) then
  * fails rather than writing an unreviewed PRD.
  */
-function interactivePrdHandoff(repoDir: string, skill: "forge-build-prd"): number {
+function interactivePrdHandoff(repoDir: string, skill: "forge-build-prd", runner: AuthoringRunner): number {
   out("");
   fail("Requirements authoring is interactive (ADR-060); it is not run as a background job.");
-  info("Open an interactive session and answer the interview:");
-  command(`    ${skill} …`);
+  if (runner === "copilot-sdk") {
+    info("Start the supported interactive Copilot SDK PRD interview:");
+    command(`    forge-launcher sdk-prd --repo "${repoDir}"`);
+  } else {
+    info("Open an interactive session and answer the interview:");
+    command(`    ${skill} …`);
+  }
   out("");
   info("The Forge Console offers this directly as the primary action on the Overview card.");
   info("Then: forge-launcher resume");
@@ -2076,7 +2081,8 @@ async function runDraftPrdInternal(repoDir: string): Promise<number> {
     out("PRD already exists.");
     return 0;
   }
-  if (!requirementsAuthoringAllowed(headlessRunner(), state.options.dependencies?.allowNonInteractiveRequirements)) return interactivePrdHandoff(repoDir, "forge-build-prd");
+  const runner = headlessRunner();
+  if (!requirementsAuthoringAllowed(runner, state.options.dependencies?.allowNonInteractiveRequirements)) return interactivePrdHandoff(repoDir, "forge-build-prd", runner);
   out("Auto-drafting the PRD (offline stub runner) …");
   if (!await runSkillHeadless(prdAuthoringInvocation(), { nonInteractive: true })) return 1;
   if (state.options.dryRun) return 0;
@@ -2111,7 +2117,8 @@ async function runDraftExistingPrdInternal(repoDir: string): Promise<number> {
   setupStateForRepo(repoDir);
   const prior = readAuthoringState(repoDir).stages.prd;
   if (hasPrd() && (!prior || prior.status === "complete") && await existingPrdIsValid()) { out("PRD already exists."); return 0; }
-  if (!requirementsAuthoringAllowed(headlessRunner(), state.options.dependencies?.allowNonInteractiveRequirements)) return interactivePrdHandoff(repoDir, "forge-build-prd");
+  const runner = headlessRunner();
+  if (!requirementsAuthoringAllowed(runner, state.options.dependencies?.allowNonInteractiveRequirements)) return interactivePrdHandoff(repoDir, "forge-build-prd", runner);
   out("Authoring a project PRD from the existing repository (offline stub runner) …");
   if (!await runSkillHeadless(EXISTING_PROJECT_PRD_INVOCATION, { nonInteractive: true })) return 1;
   if (state.options.dryRun) return 0;
@@ -2147,10 +2154,15 @@ async function runFeaturePrdInternal(repoDir: string, featurePrompt?: string): P
   if (!featurePrompt.trim()) return 1;
   // ADR-060: a feature document is requirements, so it is authored in a session.
   // The stub runner is the sole non-interactive path (offline tests only).
-  if (!requirementsAuthoringAllowed(headlessRunner(), state.options.dependencies?.allowNonInteractiveRequirements)) {
+  const runner = headlessRunner();
+  if (!requirementsAuthoringAllowed(runner, state.options.dependencies?.allowNonInteractiveRequirements)) {
     recordFeatureIncrementHandoff(repoDir);
     authoringEvent("authoring.failed", { operation: "feature-prd", stage: "interactive-required" });
     out("");
+    if (runner === "copilot-sdk") {
+      fail("Copilot SDK feature authoring is not supported yet; no other runner was started.");
+      return 1;
+    }
     fail("Feature authoring is interactive (ADR-060); it is not run headlessly.");
     info("Open an interactive session and answer the interview:");
     command(`    /forge-build-feature-prd I want to add ${featurePrompt.trim()} to this project.`);

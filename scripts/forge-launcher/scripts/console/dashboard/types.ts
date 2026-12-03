@@ -389,7 +389,7 @@ export interface AuthoringInventory {
   diagnostics?: string[];
 }
 
-export type GlobalRunner = "copilot" | "opencode" | "claude";
+export type GlobalRunner = "copilot" | "opencode" | "claude" | "copilot-sdk";
 
 /** Console palette: `auto` follows the operating system preference. */
 export type ThemePreference = "light" | "dark" | "auto";

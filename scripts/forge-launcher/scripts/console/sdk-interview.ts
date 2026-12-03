@@ -42,7 +42,7 @@ export async function runSdkPrdInterview(
       io.write(event.data.deltaContent);
     });
     session.on("session.error", (event) => { errorMessage = event.data.message; });
-    io.write("Experimental Copilot SDK PRD interview. Tool requests require your approval. Type /exit to end.\n");
+    io.write("Experimental Copilot SDK PRD interview using the SDK default model. Tool requests require your approval. Type /exit to end.\n");
     let prompt = "Use the forge-build-prd skill. Read docs/IDEA.md and any docs/requirements-source.md when present; otherwise inspect the existing repository. Interview me in rounds and wait for my answers. After my review, author docs/PRD.md and docs/features/*.md, validate the PRD, and commit if approved. Do not generate the team or start a build.";
     for (;;) {
       streamed = false;

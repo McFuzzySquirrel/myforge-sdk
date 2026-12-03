@@ -25,6 +25,7 @@ export const AUTHORING_RUNNER_OPTIONS: ReadonlyArray<readonly [string, string]> 
   ["inherit", "Inherit from harness"],
   ["opencode", "OpenCode"],
   ["copilot", "Copilot"],
+  ["copilot-sdk", "Copilot SDK (experimental; PRD only)"],
   ["claude", "Claude Code"],
 ] as const;
 

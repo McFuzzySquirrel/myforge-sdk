@@ -12,14 +12,16 @@ disposable repositories and do not infer parity from the existing one-task
 proof.
 
 Sources: [roadmap Phase 4](../sdk-conversion-plan.md),
-[PRD `SDK-C-01`–`SDK-C-06`](../PRD.md), and
+[PRD `SDK-C-01`–`SDK-C-07`](../PRD.md), and
 [acceptance contract](../features/sdk-acceptance-release.md)
 (`SDKREL-FR-01`–`SDKREL-FR-02`).
 
 Canonical evidence artifact: [SDK Release Evidence](../sdk-release-evidence.md).
 Its current status is **Not run**; use it for the detailed scenario outcomes
-and platform matrix. This phase document records links to evidence, not a
-duplicate copy of the results.
+and platform matrix. Candidate targets are Linux x64, Linux arm64, Windows x64,
+macOS x64, and macOS arm64; these are test targets, not verified support
+claims. This phase document records links to evidence, not a duplicate copy of
+the results.
 
 ## Checklist
 
@@ -30,12 +32,13 @@ duplicate copy of the results.
   handoff.
 - [ ] **P4-03** Include an incremental feature, a failure/recovery case, and human
   review.
-- [ ] **P4-04** Exercise agreed migration/resume cases against a representative existing
-  project; verify saved settings, completed task IDs, and history are
-  preserved.
+- [ ] **P4-04** Exercise reviewed existing-project compatibility/resume cases against a
+  representative project; verify saved settings, completed task IDs, and
+  history are preserved, with no automatic migration.
 - [ ] **P4-05** Verify classic harnesses and defaults remain usable.
-- [ ] **P4-06** Test clean installation and execution only for the agreed Node/OS/native
-  runtime matrix; do not claim support for untested combinations.
+- [ ] **P4-06** Test clean installation and execution only for the approved candidate
+  Node/OS/native-runtime matrix; do not claim support for untested
+  combinations.
 - [ ] **P4-07** Run affected package typechecks and suites and review dependency
   advisories.
 - [ ] **P4-08** Record commands, MyForge/SDK/runtime versions, OS/architecture, scenario
@@ -49,16 +52,17 @@ Trace to `SDKREL-FR-01` and `SDKREL-FR-02`:
 
 1. The live evidence report covers the complete agreed fresh-project journey,
    incremental feature, failure/recovery, and human-review cases.
-2. Agreed existing-project migration/resume and classic regressions are
-   recorded with outcomes.
+2. Reviewed existing-project compatibility/resume and classic regressions are
+   recorded with outcomes; existing settings, task IDs, and history remain
+   preserved without automatic migration.
 3. The tested Node/OS/native-runtime matrix is explicit; no untested
    combination is advertised as supported.
 4. Package checks pass for the affected launcher, execution adapter, and
    workflow engine; unresolved failures/gaps are recorded.
 5. Evidence contains no credentials or sensitive project content.
 
-**Exit gate:** evidence covers the approved scope and platform matrix, blockers
-are fixed or explicitly documented, and the report distinguishes live,
+**Exit gate:** evidence covers the approved scenarios and candidate platform
+matrix, blockers are fixed or explicitly documented, and the report distinguishes live,
 synthetic, skipped, and not-run results.
 
 ## Validation
@@ -82,10 +86,11 @@ routine offline validation.
 ## Migration and rollout
 
 This phase validates compatibility; it does not migrate projects or change
-defaults. Follow the exact migration/resume cases approved in Phase 0. Preserve
-existing project data, settings, completed task IDs, and history. Record
-rollback expectations in the evidence and carry any unresolved migration issue
-to the release decision.
+defaults. Follow the reviewed compatibility/resume cases in Phase 4 and
+preserve existing project data, settings, completed task IDs, and history.
+Any migration requires a separate explicit decision. Record rollback
+expectations in the evidence and carry any unresolved compatibility issue to
+the release decision.
 
 ## Risks and mitigations
 
@@ -107,12 +112,12 @@ to the release decision.
 
 | Checklist item | Outcome | Evidence | Limitation / open issue |
 |---|---|---|---|
-| P4-01 | Not started | Not recorded | Requires Phase 0-approved matrix and scenarios. |
+| P4-01 | Not started | Not recorded | Phase 0 decisions establish the candidate matrix and scenarios; implementation evidence remains pending. |
 | P4-02 | Not run | [Release evidence template](../sdk-release-evidence.md) | Template currently records live scenarios as not run. |
 | P4-03 | Not run | [Release evidence template](../sdk-release-evidence.md) | Incremental, failure/recovery, and human-review evidence absent. |
-| P4-04 | Not run | [Release evidence template](../sdk-release-evidence.md) | Existing-project cases remain unspecified pending Phase 0. |
+| P4-04 | Not run | [Release evidence template](../sdk-release-evidence.md) | Reviewed compatibility/resume scenarios must preserve state; no automatic migration. |
 | P4-05 | Not run | [Release evidence template](../sdk-release-evidence.md) | Classic regression outcomes not recorded. |
-| P4-06 | Not run | [Release evidence template](../sdk-release-evidence.md) | Exact supported matrix remains outstanding. |
+| P4-06 | Not run | [Release evidence template](../sdk-release-evidence.md) | Candidate matrix selected; support remains unverified. |
 | P4-07 | Not recorded for this phase | Not recorded | Record package-level outcomes when acceptance begins. |
 | P4-08 | Not run | [Release evidence template](../sdk-release-evidence.md) | Template environment/scenario fields remain not run. |
 | P4-09 | Not run | Not recorded | Inspect before evidence is committed. |

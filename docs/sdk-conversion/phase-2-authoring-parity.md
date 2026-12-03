@@ -1,7 +1,8 @@
 # Phase 2 — Bring authoring workflows to parity
 
 - **Main plan:** [MyForge SDK conversion plan](../sdk-conversion-plan.md)
-- **Status:** Planned; implementation beyond the initial proof is not recorded.
+- **Status:** In progress; deliberate runner selection and explicit unsupported
+  outcomes are implemented. The broader authoring journeys remain open.
 - **Dependency:** Phase 1 exit gate.
 
 ## Purpose and traceability
@@ -20,11 +21,11 @@ Current code touchpoints:
 
 - [`authoring-config.ts`](../../scripts/forge-launcher/scripts/authoring-config.ts)
   currently defines stages `prd`, `team`, and `skills`; runner choices are
-  `copilot`, `opencode`, and `claude`, with invocation/environment/project/
-  system precedence.
+  `copilot`, `opencode`, `claude`, and opt-in `copilot-sdk`, with
+  invocation/environment/project/system precedence.
 - [`sdk-authoring-cli.ts`](../../scripts/forge-launcher/scripts/console/sdk-authoring-cli.ts)
-  currently launches the dedicated SDK PRD interview, not a general authoring
-  runner.
+  launches the dedicated interactive SDK PRD interview, not a general
+  authoring runner.
 - [`sdk-interview.ts`](../../scripts/forge-launcher/scripts/console/sdk-interview.ts)
   provides streaming, interactive questions, per-request approval, and
   session disconnect.
@@ -38,9 +39,9 @@ as settled architecture.
 
 ## Checklist
 
-- [ ] **P2-01** Implement only the launcher and Console SDK selection paths approved in
+- [x] **P2-01** Implement only the launcher and Console SDK selection paths approved in
   the parity matrix; do not make SDK selection a default.
-- [ ] **P2-02** Preserve existing project/system/environment/invocation runner and model
+- [x] **P2-02** Preserve existing project/system/environment/invocation runner and model
   precedence and avoid rewriting existing config.
 - [ ] **P2-03** Implement reviewed project/feature authoring, supported existing-repo
   authoring, team and project-skill generation, and feature-increment
@@ -49,7 +50,7 @@ as settled architecture.
   ownership rules, review handoffs, and existing state invalidation behavior.
 - [ ] **P2-05** Handle streaming, user questions, permission rejection, malformed
   output, disconnect, and resume only where supported by the pinned SDK.
-- [ ] **P2-06** Make unsupported journeys and model choices actionable; do not silently
+- [x] **P2-06** Make unsupported journeys and model choices actionable; do not silently
   fall back to another runner or the SDK default model.
 - [ ] **P2-07** Add focused CLI/Console tests and regressions for unchanged classic
   runners and saved configuration.
@@ -101,10 +102,10 @@ live credentials for routine unit tests.
 
 | Checklist item | Outcome | Evidence | Limitation / open issue |
 |---|---|---|---|
-| P2-01 | Not started | Not recorded | Scope is gated by Phase 0 decisions. |
-| P2-02 | Not started | Not recorded | Avoid config migration or precedence changes. |
+| P2-01 | Complete — selection boundary | `authoring-config.ts`, `console/dashboard/runners.ts`, `cli.ts` (`sdk-prd`), `console/server.ts` (`resolveTerminalCommand`), selection tests in `authoring.test.ts`, `console-authoring.test.ts`, and `dashboard-state.test.ts` | The SDK runner currently launches only the interactive PRD journey. |
+| P2-02 | Complete — selection boundary | Runner precedence and saved configuration regressions in `authoring.test.ts`; global setting round-trip and precedence in `settings.test.ts`; Console config API regression in `console-authoring.test.ts` | Existing classic values remain valid; broader journey-level state parity remains open. |
 | P2-03 | Not started | Not recorded | Implement only approved journeys. |
 | P2-04 | Not started | Not recorded | Existing review and validation gates remain authoritative. |
 | P2-05 | Not started | Not recorded | Resume only where the pinned runtime supports it. |
-| P2-06 | Not started | Not recorded | No silent fallback or model substitution. |
-| P2-07 | Not started | Not recorded | Test all approved entry points. |
+| P2-06 | Complete — selection boundary | Unsupported Console targets, configured SDK model overrides, SDK inventory, headless CLI generation, and retirement paths now fail explicitly; tested in `authoring.test.ts`, `console-authoring.test.ts`, and `retire.test.ts` (including rejection before retirement-skill installation) | Full parity journey support is still open under P2-03–P2-05. |
+| P2-07 | In progress | Focused launcher/Console typecheck and 91 tests passed across `authoring.test.ts`, `console-authoring.test.ts`, `settings.test.ts`, and `dashboard-state.test.ts` | Broader journey, state invalidation, interruption, and resume coverage remains. |

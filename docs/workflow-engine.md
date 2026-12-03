@@ -239,6 +239,10 @@ and environment you trust: a spawned runtime provides process isolation, **not
 a security sandbox**. The SDK path uses the existing task, validation, audit,
 retry, and human-review gates; it does not change the default harness.
 
+Timeout and cancellation abort an active SDK session. The adapter waits for
+in-flight startup and session operations before shutting down the runtime; if
+cleanup fails, it reports the failure and attempts a force-stop.
+
 The SDK requires Node.js `^20.19.0 || >=22.12.0` and a supported native runtime
 platform. The pinned SDK includes platform-specific runtime packages; the
 launcher installs the engine package during preparation. Authenticate with a

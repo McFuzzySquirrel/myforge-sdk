@@ -5,7 +5,7 @@
 // and the Node server build (tsconfig.json, rootDir scripts).
 
 export type HarnessKey = "github" | "claude" | "opencode" | "agents" | "";
-export type AuthoringRunnerName = "copilot" | "opencode" | "claude";
+export type AuthoringRunnerName = "copilot" | "opencode" | "claude" | "copilot-sdk";
 export type EngineHarnessName = "copilot" | "opencode" | "claude";
 export type HarnessCliName = "copilot" | "claude" | "opencode";
 

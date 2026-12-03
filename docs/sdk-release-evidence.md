@@ -30,17 +30,21 @@ project content.
 | Incremental feature | Not run | Not run | Not run |
 | Failure and recovery | Not run | Not run | Not run |
 | Human-review scenario | Not run | Not run | Not run |
-| Existing-project migration/resume | Not run | Not run | Not run |
+| Existing-project compatibility/resume (no automatic migration) | Not run | Not run | Not run |
 | Classic harness and default regression | Not run | Not run | Not run |
 
 ## Platform Matrix
 
 | Node.js | OS / architecture | Native runtime install | SDK execution | Supported claim |
 |---------|-------------------|------------------------|---------------|-----------------|
-| Not run | Not run | Not run | Not run | None |
+| Not run | Linux x64 | Not run | Not run | None |
+| Not run | Linux arm64 | Not run | Not run | None |
+| Not run | Windows x64 | Not run | Not run | None |
+| Not run | macOS x64 | Not run | Not run | None |
+| Not run | macOS arm64 | Not run | Not run | None |
 
 ## Summary and Known Gaps
 
 Not run. Do not mark the release gate complete until each required scenario and
-the exact proposed platform matrix have recorded outcomes and a human reviewer
+the approved candidate platform matrix have recorded outcomes and a human reviewer
 has made an explicit release decision.

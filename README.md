@@ -7,7 +7,7 @@
 
 > MyForge turns an idea into a reviewed PRD, a specialist agent team, and an autonomous build.
 
-**Latest: v3.132** — see [docs/updates.md](docs/updates.md) for change notes.
+**Latest: v3.134** — see [docs/updates.md](docs/updates.md) for change notes.
 
 MyForge SDK is a separate experimental continuation of
 [classic MyForge](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge),
@@ -20,7 +20,7 @@ names; this repository is not a separately published npm package.
 The proof has completed a live Console PRD interview and a small SDK-backed
 task through the workflow engine's output, validation, and audit gates in a
 disposable repository. This is an early proof, not a claim of full parity.
-The proposed [SDK conversion plan](docs/sdk-conversion-plan.md) sets out the
+The [SDK conversion plan](docs/sdk-conversion-plan.md) sets out the
 remaining milestones and release gates.
 The interview asks for tool approval; the autonomous adapter automatically
 approves tool requests and is **not a security sandbox**. See the

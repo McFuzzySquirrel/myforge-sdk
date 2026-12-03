@@ -4,6 +4,31 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.134
+
+### Expose deliberate SDK PRD authoring selection
+
+- Add Copilot SDK as an explicit project/system authoring runner and provide a
+  launcher command for the interactive PRD interview.
+- Keep other SDK authoring journeys and configured model overrides explicitly
+  unsupported; journeys do not fall through to classic runners and configured
+  models are not silently ignored.
+
+---
+
+## December 2026 - v3.133
+
+### Review the SDK conversion baseline and harden cancellation cleanup
+
+- Record the operator-reviewed SDK parity scope, permission policy, candidate
+  platform matrix, existing-project compatibility boundary, and source-only
+  distribution decision.
+- Align Node.js SDK runtime checks across the launcher and workflow engine,
+  and abort active SDK sessions before cleanup so cancelled startup and
+  execution cannot report success.
+
+---
+
 ## December 2026 - v3.132
 
 ### Document the separate SDK experiment

@@ -196,4 +196,4 @@ Key test scenarios:
 
 | # | Question | Default Assumption |
 |---|----------|--------------------|
-| 1 | Which native platform/runtime combinations are compatible with the pinned SDK? | Advertise none beyond combinations verified by the later clean-install acceptance task. |
+| 1 | Which native platform/runtime combinations are compatible with the pinned SDK? | Test Linux x64, Linux arm64, Windows x64, macOS x64, and macOS arm64 in Phase 4; advertise none beyond combinations verified by clean-install acceptance. |

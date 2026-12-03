@@ -117,9 +117,9 @@ test("harness to runner mapping accepts harness names and harness roots alike", 
   assert.equal(runnerForHarness(""), "opencode");
 });
 
-test("the authoring runner options are the four the console offers, inherit first", () => {
-  assert.deepEqual(AUTHORING_RUNNER_OPTIONS.map(([value]) => value), ["inherit", "opencode", "copilot", "claude"]);
-  assert.deepEqual(AUTHORING_RUNNER_OPTIONS.map(([, label]) => label), ["Inherit from harness", "OpenCode", "Copilot", "Claude Code"]);
+test("the authoring runner options are the five the console offers, inherit first", () => {
+  assert.deepEqual(AUTHORING_RUNNER_OPTIONS.map(([value]) => value), ["inherit", "opencode", "copilot", "copilot-sdk", "claude"]);
+  assert.deepEqual(AUTHORING_RUNNER_OPTIONS.map(([, label]) => label), ["Inherit from harness", "OpenCode", "Copilot", "Copilot SDK (experimental; PRD only)", "Claude Code"]);
 });
 
 test("effectiveRunner falls back to the harness rule only for inherit", () => {
