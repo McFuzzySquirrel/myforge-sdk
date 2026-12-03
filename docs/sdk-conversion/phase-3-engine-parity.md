@@ -1,8 +1,8 @@
 # Phase 3 — Prove engine and operational parity
 
 - **Main plan:** [MyForge SDK conversion plan](../sdk-conversion-plan.md)
-- **Status:** In progress; P3-01 has synthetic SDK engine evidence. Remaining
-  operational parity work is open.
+- **Status:** In progress; P3-01 and P3-02 have synthetic SDK engine
+  evidence. Remaining operational parity work is open.
 - **Dependency:** Phase 2 exit gate.
 
 ## Purpose and traceability
@@ -32,7 +32,7 @@ Current code touchpoints:
 
 - [x] **P3-01** Exercise manual and automatic SDK task selection, dependencies, strict
   phase gates, task contracts, validation, and human review.
-- [ ] **P3-02** Verify retries, pause/stop, replay, and task/phase session behavior using
+- [x] **P3-02** Verify retries, pause/stop, replay, and task/phase session behavior using
   normal engine controls.
 - [ ] **P3-03** Verify concurrency isolation, timeouts, process cleanup, and session
   recovery without rewriting existing project history.
@@ -90,7 +90,7 @@ unsupported scenarios rather than treating them as passed.
 | Checklist item | Outcome | Evidence | Limitation / open issue |
 |---|---|---|---|
 | P3-01 | Passed (synthetic SDK) | [`engine.test.ts`](../../templates/skills/forge-workflow-engine/scripts/engine.test.ts#L454) verifies the default automatic SDK path through output/validation gates; [`engine.test.ts`](../../templates/skills/forge-workflow-engine/scripts/engine.test.ts#L497) verifies manual dependency expansion, strict phase completion, task contracts, and human review; [`engine.test.ts`](../../templates/skills/forge-workflow-engine/scripts/engine.test.ts#L593) verifies success-shaped SDK output cannot bypass structured task and strict phase gates. `npm run typecheck --prefix templates/skills/forge-workflow-engine` and `npm test --prefix templates/skills/forge-workflow-engine` passed (324 passed, 7 skipped). | Fake SDK client; offline only. Retry/replay, pause/stop recovery, audit/artifact outcomes, concurrency/process cleanup, auto-commit, and usage/log evidence remain open. |
-| P3-02 | Not started | Not recorded | Use normal engine controls. |
+| P3-02 | Passed (synthetic SDK) | [`engine.test.ts`](../../templates/skills/forge-workflow-engine/scripts/engine.test.ts#L889) verifies phase sessions resume from persisted state across engine runs; [`engine.test.ts`](../../templates/skills/forge-workflow-engine/scripts/engine.test.ts#L940) verifies engine-managed retry history; [`engine.test.ts`](../../templates/skills/forge-workflow-engine/scripts/engine.test.ts#L976) verifies cancellation pauses durably and a normal run resumes; [`engine.test.ts`](../../templates/skills/forge-workflow-engine/scripts/engine.test.ts#L1028) verifies the normal stop control pauses after current SDK task; [`engine.test.ts`](../../templates/skills/forge-workflow-engine/scripts/engine.test.ts#L1083) verifies replay retries only failed work while preserving completed task history. `npm run typecheck --prefix templates/skills/forge-workflow-engine` and `npm test --prefix templates/skills/forge-workflow-engine` passed (329 passed, 7 skipped). | Fake SDK client; offline only. The existing suite's direct adapter lifecycle checks are not a live authenticated recovery test. |
 | P3-03 | Not started | Not recorded | Broader behavior exceeds the existing one-task proof. |
 | P3-04 | Not started | Not recorded | Include non-success outcomes and recovery. |
 | P3-05 | Not started | Not recorded | Preserve both current default and explicit override. |
