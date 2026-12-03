@@ -1,6 +1,7 @@
 # MyForge SDK conversion plan
 
-**Status:** Proposed; implementation has not started beyond the existing proof.
+**Status:** Requirements drafted for review; implementation has not started
+beyond the existing proof.
 
 ## Goal and boundaries
 
@@ -17,10 +18,14 @@ Changing defaults or removing compatibility is a separate, explicit decision
 after the release gate below. BYOK configuration is out of scope.
 
 This plan is a roadmap, not an executable requirements source. Before
-implementation, agree on the conversion scope and record reviewed requirements
-in the canonical `docs/PRD.md` and `docs/features/*.md` layout described by
-[Canonical Features](canonical-features.md). Those files are not currently
-tracked in this repository. Do not hand-edit generated execution manifests.
+implementation, agree on the conversion scope and review the canonical
+requirements in [`docs/PRD.md`](PRD.md) and [`docs/features/*.md`](features/),
+using the layout described by [Canonical Features](canonical-features.md).
+The draft includes a parity matrix, proposed compatibility and permission
+defaults, a dependency-ordered backlog, and an explicit not-run release-evidence
+template. The canonical validator currently passes; operator review and the
+exact verified platform matrix remain outstanding. Do not hand-edit generated
+execution manifests.
 
 ## Starting point
 
@@ -67,6 +72,12 @@ Each milestone depends on the preceding one unless noted. Checkboxes represent
 future work; completing the initial proof does not check them off.
 
 ### 0. Define requirements and parity
+
+**Working artifacts:** [PRD and parity matrix](PRD.md), [feature contracts](features/),
+and [SDK release-evidence template](sdk-release-evidence.md). These are drafts,
+not operator approval or proof of SDK parity. The milestone exit remains open
+until the scope and recorded defaults are reviewed and the open support questions
+are resolved or explicitly accepted.
 
 - [ ] Interview the operator, inventory the actual Console and CLI workflows,
   and write a parity matrix: current path, proposed SDK path, supported
