@@ -284,14 +284,16 @@ including `--runner`, so an offline run never spawns a real runner.
 `copilot-sdk` supports interactive PRD authoring through `forge-launcher
 sdk-prd`, feature-PRD authoring through `forge-launcher sdk-feature-prd
 --prompt <text>` or the Console Terminal, and interactive agent-team generation
-through `forge-launcher sdk-team`, and project-skill generation through
+through `forge-launcher sdk-team` and project-skill generation through
 `forge-launcher sdk-skills`. Team generation validates the existing PRD and
 generated handoff; skill generation requires a current team stage, validates
 generated packages, records stage state, and refuses changes to protected
 inputs, unrelated packages, or compiler/engine-owned artifacts. Team and
-skills commands are CLI-only, not Console Terminal targets. Feature-increment
-team updates and end-to-end SDK continuation remain unsupported; explicitly
-select a classic runner for those stages. The SDK does not expose a verified
+skills authoring are also available as Console Terminal targets when the
+Copilot SDK runner is selected; other runner selections fail explicitly.
+Feature-increment team updates and end-to-end SDK continuation remain
+unsupported; explicitly select a classic runner for those stages. The SDK does
+not expose a verified
 authoring-model inventory; configured PRD, team, or skills model overrides
 therefore fail explicitly instead of being ignored, and an unconfigured
 session uses the SDK default model. Idea and other unsupported authoring
@@ -306,9 +308,9 @@ A valid
 `no-skills-required` outcome is successful; a missing or failed stage is not.
 The team-to-skills candidate handoff is immutable for the receiving stage:
 missing required handoff data fails closed, while an empty or all-`omit`
-candidate set is a valid explicit no-skills result. Authoring cannot write or
-replace compiler- or engine-owned artifacts such as the execution manifest and
-workflow progress.
+candidate set is a valid explicit no-skills result that completes without
+starting the SDK runtime. Authoring cannot write or replace compiler- or
+engine-owned artifacts such as the execution manifest and workflow progress.
 Authoring readiness is an active-stage transaction gate: legacy projects with
 no authoring markers remain eligible, but readiness must still be combined with
 the real PRD, team, and manifest prerequisites. Harness-root selection uses the

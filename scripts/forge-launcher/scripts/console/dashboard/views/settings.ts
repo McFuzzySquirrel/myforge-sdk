@@ -176,7 +176,7 @@ function buildGlobalDefaults(initial: GlobalSettings): HTMLElement {
     el("option", { value: "" }, "Inherit harness"),
     el("option", { value: "opencode" }, "OpenCode"),
     el("option", { value: "copilot" }, "Copilot"),
-    el("option", { value: "copilot-sdk" }, "Copilot SDK (experimental; PRD + feature PRD)"),
+    el("option", { value: "copilot-sdk" }, "Copilot SDK (experimental; PRD + feature PRD + team + skills)"),
     el("option", { value: "claude" }, "Claude Code"),
   ]) as HTMLSelectElement;
   runner.value = initial.authoring?.runner ?? "";

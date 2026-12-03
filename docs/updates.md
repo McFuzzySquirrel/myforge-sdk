@@ -4,6 +4,17 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.138
+
+### Expose SDK team and project-skill authoring in the Console
+
+- Add interactive Console Terminal targets for SDK team and project-skill
+  generation when the Copilot SDK authoring runner is selected.
+- Keep the validated authoring workflows and model limitations; unsupported
+  runner selections fail explicitly without falling back to a classic runner.
+
+---
+
 ## December 2026 - v3.137
 
 ### Add opt-in SDK project-skill generation

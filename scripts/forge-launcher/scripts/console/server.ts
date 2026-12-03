@@ -314,7 +314,8 @@ export async function resolveTerminalCommand(request: TerminalStartRequest, repo
   const runner = selectedAuthoringRunner(repoRoot);
   if (runner === "copilot-sdk") {
     if (request.target === "idea") throw new Error("Copilot SDK authoring does not support idea; no other runner was started.");
-    await resolveAuthoringModel(repoRoot, "prd", "copilot-sdk");
+    const stage = request.target === "team" || request.target === "skills" ? request.target : "prd";
+    await resolveAuthoringModel(repoRoot, stage, "copilot-sdk");
     const js = fileURLToPath(new URL("./sdk-authoring-cli.js", import.meta.url));
     const ts = fileURLToPath(new URL("./sdk-authoring-cli.ts", import.meta.url));
     const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
@@ -323,8 +324,16 @@ export async function resolveTerminalCommand(request: TerminalStartRequest, repo
       if (!request.prompt?.trim()) throw new Error("SDK feature-PRD authoring requires a feature prompt.");
       recordFeatureIncrementHandoff(repoRoot);
       args.push("feature-prd", "--prompt", request.prompt);
+    } else if (request.target === "team" || request.target === "skills") {
+      args.push(request.target, "--repo", repoRoot);
     }
     return { cli: "copilot-sdk", args };
+  }
+  if (request.target === "team" || request.target === "skills") {
+    if (runner === "stub") {
+      throw new Error("FORGE_RUN_WITH=stub is an offline lock; SDK authoring will not start.");
+    }
+    throw new Error(`SDK ${request.target} authoring requires the Copilot SDK runner; select it in Settings. No other runner was started.`);
   }
   const spec = AUTHORING_SESSIONS[request.target];
   if (runner === "stub") throw new Error("Interactive sessions are unavailable for the stub runner.");

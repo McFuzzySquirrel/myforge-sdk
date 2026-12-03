@@ -111,18 +111,18 @@ a guided setup use the **interactive** authoring action on Build status. There i
 no headless requirements-authoring alternative. Use the **Terminal** view to
 run a session in the browser, or choose **Open in external terminal** there.
 
-For opt-in SDK PRD or feature authoring, choose **Experimental Copilot SDK PRD
-interview** or select **Interactive authoring** → **Author a feature** in
-Terminal, or select **Copilot SDK (experimental; PRD + feature PRD)** as the
-authoring runner. Approve or reject tool requests and type `/exit` when
-finished. The session validates canonical requirements on exit; review and
-approve them as usual. Feature authoring must create or change a feature
-document and pass canonical validation. SDK-backed feature-increment
-continuation is not implemented yet; explicitly select a classic runner for
-that workflow. Interactive SDK team generation is available separately through
-`forge-launcher sdk-team --repo <path>`, followed by project-skill generation
-through `forge-launcher sdk-skills --repo <path>`. Neither command is a Console
-Terminal target.
+For opt-in SDK authoring, choose **Experimental Copilot SDK PRD interview** or
+select **Interactive authoring** → **Author a feature** in Terminal, or select
+**Copilot SDK (experimental; PRD + feature PRD + team + skills)** as the
+authoring runner. To generate a team or project skills from Terminal, select
+that runner in Settings and choose **Generate agent team** or **Generate
+project skills**. Approve or reject tool requests and type `/exit` when
+finished. The session validates canonical requirements and derivation outputs;
+review them as usual. Feature authoring must create or change a feature
+document and pass canonical validation. CLI alternatives are
+`forge-launcher sdk-team --repo <path>` and `forge-launcher sdk-skills --repo
+<path>`. SDK-backed feature-increment continuation is not implemented yet;
+explicitly select a classic runner for that workflow.
 Idea authoring remains unsupported, and configured SDK model overrides fail
 without falling back. This option has additional
 [SDK prerequisites](workflow-engine.md#experimental-copilot-sdk)
@@ -429,9 +429,9 @@ skill directory happens to exist.
 An **Authoring runner** select sits above the stage model selects in both the
 New Project wizard and the **Settings → Authoring** section. It offers
 **Inherit from harness**, **OpenCode**, **Copilot**, **Copilot SDK
-(experimental; PRD + feature PRD)**, and **Claude Code**. The SDK option
-supports interactive PRD and feature-PRD authoring but does not provide
-verified model choices.
+(experimental; PRD + feature PRD + team + skills)**, and **Claude Code**. The
+SDK option supports interactive PRD, feature-PRD, team, and project-skill
+authoring but does not provide verified model choices.
 Inherit means Copilot for a GitHub repository and OpenCode for every other
 harness, including a Claude one. The stage model dropdowns follow the selected
 runner: changing it reloads that runner's saved inventory without probing, and

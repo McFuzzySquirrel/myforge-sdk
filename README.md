@@ -7,7 +7,7 @@
 
 > MyForge turns an idea into a reviewed PRD, a specialist agent team, and an autonomous build.
 
-**Latest: v3.137** — see [docs/updates.md](docs/updates.md) for change notes.
+**Latest: v3.138** — see [docs/updates.md](docs/updates.md) for change notes.
 
 MyForge SDK is a separate experimental continuation of
 [classic MyForge](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge),

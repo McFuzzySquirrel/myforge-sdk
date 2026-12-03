@@ -44,13 +44,15 @@ unverified until clean-install/runtime evidence is available.
 - The SDK paths use the pinned bundled runtime and require
   Node.js `^20.19.0 || >=22.12.0` and Copilot authentication. The interview
   asks per-request permission; the autonomous adapter auto-approves tools.
-  Neither is a security sandbox. SDK usage is currently reported unavailable;
-  the interview uses the SDK default model rather than per-stage model choice.
+  Neither is a security sandbox. No verified SDK model inventory or usage/cost
+  reporting is available; SDK authoring uses the SDK default model, and
+  configured per-stage model overrides fail explicitly.
   See [SDK limitations](workflow-engine.md#experimental-copilot-sdk).
-- Authoring runner choices currently cover Copilot CLI, OpenCode, and Claude,
-  not the SDK (`scripts/forge-launcher/scripts/authoring-config.ts`). The SDK
-  interview is a dedicated Console terminal path, not a general replacement
-  for other authoring stages.
+- The launcher and Console offer the Copilot SDK as an explicit opt-in
+  authoring runner. PRD, feature-PRD, team, and project-skill interviews are
+  available through the supported CLI/Console routes. Feature-increment
+  continuation remains unsupported, and unsupported SDK journeys do not fall
+  back to a classic runner.
 
 ## Reviewed decisions and release guardrails
 

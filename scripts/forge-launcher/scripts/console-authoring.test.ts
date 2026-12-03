@@ -72,6 +72,12 @@ test("Console routes SDK PRD and feature authoring to the SDK and rejects unsupp
   }, root);
   assert.equal(featureCommand.cli, "copilot-sdk");
   assert.deepEqual(featureCommand.args.slice(-3), ["feature-prd", "--prompt", "add billing"]);
+  const teamCommand = await resolveTerminalCommand({ type: "start", mode: "authoring", target: "team" }, root);
+  assert.equal(teamCommand.cli, "copilot-sdk");
+  assert.deepEqual(teamCommand.args.slice(-3), ["team", "--repo", root]);
+  const skillsCommand = await resolveTerminalCommand({ type: "start", mode: "authoring", target: "skills" }, root);
+  assert.equal(skillsCommand.cli, "copilot-sdk");
+  assert.deepEqual(skillsCommand.args.slice(-3), ["skills", "--repo", root]);
   assert.equal(featureIncrementHandoffHasChange(root), false, "the baseline handoff prevents continuation before a feature changes");
   await assert.rejects(
     resolveTerminalCommand({ type: "start", mode: "authoring", target: "idea" }, root),
@@ -86,6 +92,27 @@ test("Console routes SDK PRD and feature authoring to the SDK and rejects unsupp
     resolveTerminalCommand({ type: "start", mode: "authoring", target: "feature-prd", prompt: "add billing" }, root),
     /Explicit prd model "gpt-6-astra" is unsupported/,
   );
+  saveAuthoringConfig(root, { version: 1, models: { team: "gpt-6-astra" }, runner: "copilot-sdk" });
+  await assert.rejects(
+    resolveTerminalCommand({ type: "start", mode: "authoring", target: "team" }, root),
+    /Explicit team model "gpt-6-astra" is unsupported/,
+  );
+  saveAuthoringConfig(root, { version: 1, models: {}, runner: "copilot" });
+  await assert.rejects(
+    resolveTerminalCommand({ type: "start", mode: "authoring", target: "skills" }, root),
+    /requires the Copilot SDK runner; select it in Settings/,
+  );
+  const priorRunner = process.env.FORGE_RUN_WITH;
+  process.env.FORGE_RUN_WITH = "stub";
+  try {
+    await assert.rejects(
+      resolveTerminalCommand({ type: "start", mode: "authoring", target: "team" }, root),
+      /offline lock; SDK authoring will not start/,
+    );
+  } finally {
+    if (priorRunner === undefined) delete process.env.FORGE_RUN_WITH;
+    else process.env.FORGE_RUN_WITH = priorRunner;
+  }
 });
 
 test("Console reports SDK model limitations instead of offering inherited inventory choices", async (t) => {

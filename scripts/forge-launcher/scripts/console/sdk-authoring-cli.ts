@@ -366,12 +366,35 @@ export async function runSdkSkillsAuthoring(repoRoot = process.cwd(), models: Au
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [mode, option, featurePrompt] = process.argv.slice(2);
-  const run = mode === undefined
-    ? runSdkPrdAuthoring()
-    : mode === "feature-prd" && option === "--prompt" && featurePrompt
-      ? runSdkFeaturePrdAuthoring(featurePrompt)
-      : Promise.reject(new Error("Usage: sdk-authoring-cli [feature-prd --prompt <text>]"));
+  const [mode, ...options] = process.argv.slice(2);
+  let repoRoot = process.cwd();
+  let featurePrompt: string | undefined;
+  let parseError: Error | undefined;
+  for (let i = 0; i < options.length; i++) {
+    const option = options[i];
+    if (option !== "--repo" && option !== "--prompt") {
+      parseError = new Error(`Unknown option: ${option}`);
+      break;
+    }
+    const value = options[++i];
+    if (!value) {
+      parseError = new Error(`${option} requires ${option === "--repo" ? "a path" : "a feature description"}.`);
+      break;
+    }
+    if (option === "--repo") repoRoot = path.resolve(value);
+    else featurePrompt = value;
+  }
+  const run = parseError
+    ? Promise.reject(parseError)
+    : mode === undefined
+      ? runSdkPrdAuthoring(repoRoot)
+      : mode === "feature-prd" && featurePrompt
+        ? runSdkFeaturePrdAuthoring(featurePrompt, repoRoot)
+        : mode === "team" && !featurePrompt
+          ? runSdkTeamAuthoring(repoRoot)
+          : mode === "skills" && !featurePrompt
+            ? runSdkSkillsAuthoring(repoRoot)
+            : Promise.reject(new Error("Usage: sdk-authoring-cli [feature-prd --prompt <text>] | [team|skills] [--repo <path>]"));
   void run.catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
