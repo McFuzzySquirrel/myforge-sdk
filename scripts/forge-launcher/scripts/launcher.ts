@@ -263,7 +263,11 @@ const RUNNER_DEBUG_ARGS: Partial<Record<AuthoringRunner, string[]>> = {
 };
 
 function hasGeneratedTeam(): boolean {
-  const agentsDir = harnessAgentsDir();
+  return hasGeneratedTeamInRepo(state.repoDir, harnessRootDir());
+}
+
+export function hasGeneratedTeamInRepo(repoDir: string, harnessRoot: string): boolean {
+  const agentsDir = path.join(repoDir, harnessRoot, "agents");
   if (!fs.existsSync(agentsDir)) return false;
   const excluded = new Set(["forge-team-builder.md", "project-orchestrator.md", "workflow-orchestrator.md"]);
   return fs

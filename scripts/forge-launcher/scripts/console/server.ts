@@ -22,6 +22,7 @@ import { interactiveAuthoringArgv, resolveAuthoringModel, type InventoryProbe } 
 import { validateAuthoredPrd } from "../prd-validation.ts";
 import { effectiveExecution } from "../engine-config.ts";
 import { featureIncrementHandoffHasChange, recordAuthoringStageSuccess, recordFeatureIncrementHandoff } from "../authoring-state.ts";
+import { hasGeneratedTeamInRepo } from "../launcher.ts";
 import { REDERIVE_STEPS, rederiveProgress, type RederiveStepId } from "../rederive-state.ts";
 import {
   detectHarnessRoot,
@@ -314,6 +315,24 @@ export async function resolveTerminalCommand(request: TerminalStartRequest, repo
   const runner = selectedAuthoringRunner(repoRoot);
   if (runner === "copilot-sdk") {
     if (request.target === "idea") throw new Error("Copilot SDK authoring does not support idea; no other runner was started.");
+    if (request.target === "feature-increment-continue") {
+      if (!featureIncrementHandoffHasChange(repoRoot)) {
+        throw new Error("SDK feature-increment continuation requires a feature added or changed after its interview.");
+      }
+      const harnessRoot = detectHarnessRoot(repoRoot);
+      if (!fs.existsSync(path.join(repoRoot, "docs", "PRD.md")) || !harnessRoot
+        || !hasGeneratedTeamInRepo(repoRoot, harnessRoot)) {
+        throw new Error("SDK feature-increment continuation requires an existing PRD and generated agent team.");
+      }
+      await resolveAuthoringModel(repoRoot, "team", "copilot-sdk");
+      await resolveAuthoringModel(repoRoot, "skills", "copilot-sdk");
+      const js = fileURLToPath(new URL("./sdk-authoring-cli.js", import.meta.url));
+      const ts = fileURLToPath(new URL("./sdk-authoring-cli.ts", import.meta.url));
+      const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
+      const args = fs.existsSync(js) ? [js] : ["--import", tsx, ts];
+      args.push("feature-increment-continue", "--repo", repoRoot);
+      return { cli: "copilot-sdk", args };
+    }
     const stage = request.target === "team" || request.target === "skills" ? request.target : "prd";
     await resolveAuthoringModel(repoRoot, stage, "copilot-sdk");
     const js = fileURLToPath(new URL("./sdk-authoring-cli.js", import.meta.url));
@@ -329,7 +348,7 @@ export async function resolveTerminalCommand(request: TerminalStartRequest, repo
     }
     return { cli: "copilot-sdk", args };
   }
-  if (request.target === "team" || request.target === "skills") {
+  if (request.target === "team" || request.target === "skills" || request.target === "feature-increment-continue") {
     if (runner === "stub") {
       throw new Error("FORGE_RUN_WITH=stub is an offline lock; SDK authoring will not start.");
     }
@@ -721,6 +740,25 @@ export async function startConsoleServer(options: ConsoleServerOptions = {}): Pr
           if (!currentRepo) return sendJson(res, 400, { ok: false, message: "no repo selected" });
           if (action === "feature-increment-continue" && !featureIncrementHandoffHasChange(currentRepo)) {
             return sendJson(res, 200, { ok: false, message: "Add or change a feature in the interactive authoring session before continuing." });
+          }
+          if (action === "feature-increment-continue" && selectedAuthoringRunner(currentRepo) === "copilot-sdk") {
+            try {
+              await resolveTerminalCommand({
+                type: "start",
+                mode: "authoring",
+                target: "feature-increment-continue",
+              }, currentRepo);
+            } catch (error) {
+              return sendJson(res, 200, {
+                ok: false,
+                message: error instanceof Error ? error.message : String(error),
+              });
+            }
+            return sendJson(res, 200, {
+              ok: true,
+              message: "Continue the SDK feature increment in the Console Terminal.",
+              terminalTarget: "feature-increment-continue",
+            });
           }
           // ADR-060: feature authoring is interactive, so the prompt is only
           // needed to pre-seed the session; the response names the session

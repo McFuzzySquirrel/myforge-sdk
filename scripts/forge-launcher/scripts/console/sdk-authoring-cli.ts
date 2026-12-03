@@ -11,6 +11,7 @@ import { resolveAuthoringModel, type AuthoringInvocation } from "../authoring-in
 import { HARNESS_ROOTS, type HarnessRoot } from "../repo-metadata.ts";
 import {
   authoringStageIsCurrent,
+  clearFeatureIncrementHandoff,
   featureIncrementHandoffHasChange,
   fingerprintFiles,
   readSkillCandidates,
@@ -21,7 +22,14 @@ import {
   stageInputFingerprint,
   type SkillCandidates,
 } from "../authoring-state.ts";
-import { buildSkillsPromptForHarness, buildTeamPrompt, validateSdkSkillAuthoring, validateSdkTeamAuthoring } from "../launcher.ts";
+import {
+  buildSkillsPromptForHarness,
+  buildTeamPrompt,
+  hasGeneratedTeamInRepo,
+  runCompileManifest,
+  validateSdkSkillAuthoring,
+  validateSdkTeamAuthoring,
+} from "../launcher.ts";
 import { assertSupportedSdkNodeRuntime, sdkRuntimeEnvironment } from "../sdk-runtime-env.ts";
 import { runSdkFeaturePrdInterview, runSdkPrdInterview, runSdkSkillsInterview, runSdkTeamInterview } from "./sdk-interview.ts";
 
@@ -365,6 +373,41 @@ export async function runSdkSkillsAuthoring(repoRoot = process.cwd(), models: Au
   }
 }
 
+export interface SdkFeatureIncrementDependencies {
+  validatePrd?: typeof validateAuthoredPrd;
+  runTeam?: (repoRoot: string) => Promise<void>;
+  runSkills?: (repoRoot: string) => Promise<void>;
+  compileManifest?: (repoRoot: string) => Promise<number>;
+}
+
+export async function runSdkFeatureIncrementContinue(
+  repoRoot = process.cwd(),
+  dependencies: SdkFeatureIncrementDependencies = {},
+): Promise<void> {
+  if (process.env.FORGE_RUN_WITH?.trim() === "stub") {
+    throw new Error("FORGE_RUN_WITH=stub is an offline lock; SDK authoring will not start.");
+  }
+  repoRoot = path.resolve(repoRoot);
+  const harnessRoot = detectHarnessRoot(repoRoot);
+  if (!existsSync(join(repoRoot, "docs", "PRD.md")) || !harnessRoot
+    || !hasGeneratedTeamInRepo(repoRoot, harnessRoot)) {
+    throw new Error("SDK feature-increment continuation requires an existing PRD and generated agent team.");
+  }
+  if (!featureIncrementHandoffHasChange(repoRoot)) {
+    throw new Error("SDK feature-increment continuation requires a feature added or changed after its interview.");
+  }
+
+  const outputs = await (dependencies.validatePrd ?? validateAuthoredPrd)(repoRoot);
+  recordValidatedPrd(repoRoot, outputs);
+  await (dependencies.runTeam ?? runSdkTeamAuthoring)(repoRoot);
+  await (dependencies.runSkills ?? runSdkSkillsAuthoring)(repoRoot);
+  const compileCode = await (dependencies.compileManifest ?? runCompileManifest)(repoRoot);
+  if (compileCode !== 0) throw new Error("SDK feature-increment manifest compilation failed.");
+
+  clearFeatureIncrementHandoff(repoRoot);
+  stdout.write(`Feature increment prepared. Review ${join(repoRoot, "docs", "EXECUTION-MANIFEST.json")} before starting the engine.\n`);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [mode, ...options] = process.argv.slice(2);
   let repoRoot = process.cwd();
@@ -394,7 +437,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
           ? runSdkTeamAuthoring(repoRoot)
           : mode === "skills" && !featurePrompt
             ? runSdkSkillsAuthoring(repoRoot)
-            : Promise.reject(new Error("Usage: sdk-authoring-cli [feature-prd --prompt <text>] | [team|skills] [--repo <path>]"));
+            : mode === "feature-increment-continue" && !featurePrompt
+              ? runSdkFeatureIncrementContinue(repoRoot)
+            : Promise.reject(new Error("Usage: sdk-authoring-cli [feature-prd --prompt <text>] | [team|skills|feature-increment-continue] [--repo <path>]"));
   void run.catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

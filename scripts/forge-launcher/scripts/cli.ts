@@ -10,7 +10,13 @@ import { REDERIVE_STEPS, type RederiveStepId } from "./rederive-state.ts";
 import { AUTHORING_STAGES, isRunnerChoice, loadAuthoringConfig, saveAuthoringConfig, type AuthoringModels, type AuthoringOptions, type AuthoringRunnerChoice } from "./authoring-config.ts";
 import { readAuthoringInventory, refreshAuthoringInventory, resolveAuthoringModel } from "./authoring-inventory.ts";
 import { detectRepoRoot } from "./paths.ts";
-import { runSdkFeaturePrdAuthoring, runSdkPrdAuthoring, runSdkSkillsAuthoring, runSdkTeamAuthoring } from "./console/sdk-authoring-cli.ts";
+import {
+  runSdkFeatureIncrementContinue,
+  runSdkFeaturePrdAuthoring,
+  runSdkPrdAuthoring,
+  runSdkSkillsAuthoring,
+  runSdkTeamAuthoring,
+} from "./console/sdk-authoring-cli.ts";
 import { PromptCancelled, prompts } from "./prompts.ts";
 import { checkForUpdate, printUpdateNotice } from "./update-check.ts";
 
@@ -47,6 +53,7 @@ Usage:
   forge-launcher sdk-feature-prd --prompt <text> [--repo <path>] # experimental SDK feature authoring
   forge-launcher sdk-team [--repo <path>]       # experimental interactive Copilot SDK team generation
   forge-launcher sdk-skills [--repo <path>]     # experimental interactive Copilot SDK project-skill generation
+  forge-launcher sdk-feature-increment-continue [--repo <path>] # interactive SDK team/skills, then compile manifest
   forge-launcher compile-manifest [--repo <path>]  # headless: team → execution manifest
   forge-launcher rederive [--repo <path>] [--from team|skills|manifest]
                                 # headless chain: team → project skills → manifest
@@ -220,6 +227,25 @@ async function main(): Promise<number> {
       } else throw new Error(`Unknown option: ${args[i]}`);
     }
     await runSdkSkillsAuthoring(repo, models);
+    return 0;
+  }
+
+  if (args[0] === "sdk-feature-increment-continue") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-feature-increment-continue only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-feature-increment-continue [--repo <path>]  # interactive SDK team/skills, then compile the manifest\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    await runSdkFeatureIncrementContinue(repo);
     return 0;
   }
 

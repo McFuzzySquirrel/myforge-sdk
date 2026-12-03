@@ -16,7 +16,15 @@ import { resolveResources } from "./resources.ts";
 import { currentJobForRepo } from "./console/jobs.ts";
 import { authoringConfigPath, saveAuthoringConfig } from "./authoring-config.ts";
 import { consoleAuthoringInventory } from "./console/authoring.ts";
-import { authoringReadiness, authoringStageIsCurrent, featureIncrementHandoffHasChange, fingerprintFiles, saveAuthoringStage, stageInputFingerprint } from "./authoring-state.ts";
+import {
+  authoringReadiness,
+  authoringStageIsCurrent,
+  featureIncrementHandoffHasChange,
+  fingerprintFiles,
+  recordFeatureIncrementHandoff,
+  saveAuthoringStage,
+  stageInputFingerprint,
+} from "./authoring-state.ts";
 import { writeFeatureFixture } from "./feature-fixture.ts";
 
 let port = 46700;
@@ -113,6 +121,63 @@ test("Console routes SDK PRD and feature authoring to the SDK and rejects unsupp
     if (priorRunner === undefined) delete process.env.FORGE_RUN_WITH;
     else process.env.FORGE_RUN_WITH = priorRunner;
   }
+});
+
+test("Console routes SDK feature-increment continuation explicitly and does not fall back", async (t) => {
+  const root = fixture(t);
+  saveAuthoringConfig(root, { version: 1, models: {}, runner: "copilot-sdk" });
+  recordFeatureIncrementHandoff(root);
+  fs.writeFileSync(path.join(root, "docs", "features", "increment.md"), "# Increment\n");
+
+  const command = await resolveTerminalCommand({
+    type: "start", mode: "authoring", target: "feature-increment-continue",
+  }, root);
+  assert.equal(command.cli, "copilot-sdk");
+  assert.deepEqual(command.args.slice(-3), ["feature-increment-continue", "--repo", root]);
+
+  fs.rmSync(path.join(root, ".github", "agents", "worker.md"));
+  await assert.rejects(
+    resolveTerminalCommand({ type: "start", mode: "authoring", target: "feature-increment-continue" }, root),
+    /requires an existing PRD and generated agent team/,
+  );
+
+  saveAuthoringConfig(root, { version: 1, models: {}, runner: "copilot" });
+  await assert.rejects(
+    resolveTerminalCommand({ type: "start", mode: "authoring", target: "feature-increment-continue" }, root),
+    /requires the Copilot SDK runner; select it in Settings/,
+  );
+});
+
+test("SDK feature-increment Console action hands off to the interactive Terminal target", async (t) => {
+  const root = fixture(t);
+  saveAuthoringConfig(root, { version: 1, models: {}, runner: "copilot-sdk" });
+  recordFeatureIncrementHandoff(root);
+  fs.writeFileSync(path.join(root, "docs", "features", "increment.md"), "# Increment\n");
+  const server = await startConsoleServer({ repoRoot: root, port: port++, open: false });
+  t.after(() => server.stop());
+
+  const response = await fetch(`${server.url}/api/control`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Forge-Token": server.token },
+    body: JSON.stringify({ action: "feature-increment-continue" }),
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    ok: true,
+    message: "Continue the SDK feature increment in the Console Terminal.",
+    terminalTarget: "feature-increment-continue",
+  });
+
+  saveAuthoringConfig(root, { version: 1, models: { team: "gpt-6-astra" }, runner: "copilot-sdk" });
+  const unsupported = await fetch(`${server.url}/api/control`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Forge-Token": server.token },
+    body: JSON.stringify({ action: "feature-increment-continue" }),
+  });
+  assert.deepEqual(await unsupported.json(), {
+    ok: false,
+    message: 'Explicit team model "gpt-6-astra" is unsupported for Copilot SDK; clear the model override or select a classic runner.',
+  });
 });
 
 test("Console reports SDK model limitations instead of offering inherited inventory choices", async (t) => {

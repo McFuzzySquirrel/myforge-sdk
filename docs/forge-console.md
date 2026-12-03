@@ -90,13 +90,14 @@ Copilot SDK runner selected in Settings, choose **Generate agent team** or
 **Generate project skills** in Terminal for the interactive team and skill
 journeys; the corresponding `forge-launcher sdk-team` and `forge-launcher
 sdk-skills` commands remain available. These sessions retain their validation
-and authoring-state gates. SDK-backed feature-increment continuation is not
-implemented yet; use a classic runner explicitly before
-`feature-increment-continue`. Idea authoring and feature-increment team updates
-remain unsupported SDK targets and fail without starting a classic runner. No
-verified SDK model inventory is available: configured PRD, team, or skills
-model overrides are rejected, and unconfigured sessions use the SDK default
-model.
+and authoring-state gates. After changing a feature, use **Continue after
+authoring** in Overview to open **Continue feature increment** in Terminal.
+This validates the PRD, runs the SDK team and skills interviews, then compiles
+the manifest; review the resulting task changes before running them. An
+existing PRD and generated agent team are required. Idea authoring remains
+unsupported and fails without starting a classic runner. No verified SDK model
+inventory is available: configured PRD, team, or skills model overrides are
+rejected, and unconfigured sessions use the SDK default model.
 The SDK needs Node.js `^20.19.0 ||
 >=22.12.0`, a supported runtime platform, Copilot authentication and network
 access. It is not a sandbox; see [SDK limitations](workflow-engine.md#experimental-copilot-sdk).

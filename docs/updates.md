@@ -4,6 +4,18 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.139
+
+### Continue SDK feature increments in the Console
+
+- Route the feature-increment continuation action to an interactive Console
+  Terminal workflow when the Copilot SDK runner is selected.
+- Validate the existing PRD and team, then run SDK team and skills authoring
+  before compiling the manifest; retain the feature handoff on failure and
+  require review before running changed tasks.
+
+---
+
 ## December 2026 - v3.138
 
 ### Expose SDK team and project-skill authoring in the Console

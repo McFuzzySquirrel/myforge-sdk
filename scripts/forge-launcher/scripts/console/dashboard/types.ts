@@ -565,6 +565,7 @@ export interface ControlResult {
   message: string;
   pid?: number;
   job?: BackgroundJob;
+  terminalTarget?: "feature-increment-continue";
 }
 
 export interface TimeoutUpdateResult {

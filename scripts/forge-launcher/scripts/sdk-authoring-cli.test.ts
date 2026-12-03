@@ -19,6 +19,7 @@ import {
   finalizeSdkSkillAuthoring,
   finalizeSdkTeamAuthoring,
   runSdkFeaturePrdAuthoring,
+  runSdkFeatureIncrementContinue,
   runSdkSkillsAuthoring,
   runSdkTeamAuthoring,
   snapshotSdkSkillAuthoring,
@@ -103,6 +104,52 @@ test("the stub offline lock blocks direct SDK feature authoring", async () => {
     if (prior === undefined) delete process.env.FORGE_RUN_WITH;
     else process.env.FORGE_RUN_WITH = prior;
   }
+});
+
+test("SDK feature-increment continuation validates, derives, compiles, then clears its handoff", async (t) => {
+  const repo = makeRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(repo, ".agents", "agents", "developer.md"), "# Developer\n");
+  recordFeatureIncrementHandoff(repo);
+  fs.writeFileSync(path.join(repo, "docs", "features", "billing.md"), "# Billing\n");
+  const calls: string[] = [];
+
+  await runSdkFeatureIncrementContinue(repo, {
+    validatePrd: async () => {
+      calls.push("validate");
+      return ["docs/PRD.md", "docs/features/core.md", "docs/features/billing.md"];
+    },
+    runTeam: async () => { calls.push("team"); },
+    runSkills: async () => { calls.push("skills"); },
+    compileManifest: async () => {
+      calls.push("manifest");
+      fs.writeFileSync(path.join(repo, "docs", "EXECUTION-MANIFEST.json"), "{}\n");
+      return 0;
+    },
+  });
+
+  assert.deepEqual(calls, ["validate", "team", "skills", "manifest"]);
+  assert.equal(readAuthoringState(repo).stages.prd?.status, "complete");
+  assert.equal(featureIncrementHandoffHasChange(repo), false);
+});
+
+test("SDK feature-increment continuation preserves its handoff when a later stage fails", async (t) => {
+  const repo = makeRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(repo, ".agents", "agents", "developer.md"), "# Developer\n");
+  recordFeatureIncrementHandoff(repo);
+  fs.writeFileSync(path.join(repo, "docs", "features", "billing.md"), "# Billing\n");
+  let compileCalled = false;
+
+  await assert.rejects(runSdkFeatureIncrementContinue(repo, {
+    validatePrd: async () => ["docs/PRD.md", "docs/features/core.md", "docs/features/billing.md"],
+    runTeam: async () => {},
+    runSkills: async () => { throw new Error("skills interview failed"); },
+    compileManifest: async () => { compileCalled = true; return 0; },
+  }), /skills interview failed/);
+
+  assert.equal(compileCalled, false);
+  assert.equal(featureIncrementHandoffHasChange(repo), true);
 });
 
 function teamProtectedInputs(): string[] {

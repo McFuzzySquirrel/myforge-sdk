@@ -7,7 +7,7 @@ import { cliNotFoundMessage, resolveCliPath } from "../cli-resolve.ts";
 export type TerminalStartRequest =
   | { type: "start"; mode: "harness" }
   | { type: "start"; mode: "sdk-prd" }
-  | { type: "start"; mode: "authoring"; target: "idea" | "prd" | "feature-prd" | "team" | "skills"; prompt?: string };
+  | { type: "start"; mode: "authoring"; target: "idea" | "prd" | "feature-prd" | "team" | "skills" | "feature-increment-continue"; prompt?: string };
 
 export interface TerminalCommand {
   cli: "copilot" | "opencode" | "claude" | "copilot-sdk";
@@ -53,13 +53,13 @@ function parseStartRequest(value: unknown): TerminalStartRequest | null {
   if (request.type !== "start") return null;
   if (request.mode === "harness") return { type: "start", mode: "harness" };
   if (request.mode === "sdk-prd") return { type: "start", mode: "sdk-prd" };
-  if (request.mode !== "authoring" || !["idea", "prd", "feature-prd", "team", "skills"].includes(String(request.target))) return null;
+  if (request.mode !== "authoring" || !["idea", "prd", "feature-prd", "team", "skills", "feature-increment-continue"].includes(String(request.target))) return null;
   if (request.prompt !== undefined && (typeof request.prompt !== "string" || request.prompt.length > 1000)) return null;
   if (request.target === "feature-prd" && !(typeof request.prompt === "string" && request.prompt.trim())) return null;
   return {
     type: "start",
     mode: "authoring",
-    target: request.target as "idea" | "prd" | "feature-prd" | "team" | "skills",
+    target: request.target as "idea" | "prd" | "feature-prd" | "team" | "skills" | "feature-increment-continue",
     ...(typeof request.prompt === "string" ? { prompt: request.prompt.trim() } : {}),
   };
 }
