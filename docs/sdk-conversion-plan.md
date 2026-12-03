@@ -17,15 +17,16 @@ defaults, and project formats while conversion is developed and evaluated.
 Changing defaults or removing compatibility is a separate, explicit decision
 after the release gate below. BYOK configuration is out of scope.
 
-This plan is a roadmap, not an executable requirements source. Before
-implementation, agree on the conversion scope and review the canonical
-requirements in [`docs/PRD.md`](PRD.md) and [`docs/features/*.md`](features/),
-using the layout described by [Canonical Features](canonical-features.md).
-The draft includes a parity matrix, proposed compatibility and permission
-defaults, a dependency-ordered backlog, and an explicit not-run release-evidence
-template. The canonical validator currently passes; operator review and the
-exact verified platform matrix remain outstanding. Do not hand-edit generated
-execution manifests.
+This plan is the roadmap and phase-status overview, not a second requirements
+source. Canonical acceptance requirements live in the
+[PRD](PRD.md) and [feature contracts](features/), which remain drafts until
+operator review. The detailed, checkable work and execution evidence for each
+phase live in the linked
+[phase plans](sdk-conversion/). Do not hand-edit generated execution manifests.
+
+The canonical validator is reported as passing in the current draft; the
+invocation and result artifact are not recorded here. Operator review and the
+exact verified platform matrix remain outstanding.
 
 ## Starting point
 
@@ -66,136 +67,55 @@ milestone; do not silently change behavior to resolve them:
    become the default? Existing projects and settings must not be silently
    migrated.
 
-## Milestones
+These are operator decisions, not implementation-agent defaults. Phase 0 records
+the answers in reviewed requirements or an ADR before the affected phase starts.
 
-Each milestone depends on the preceding one unless noted. Checkboxes represent
-future work; completing the initial proof does not check them off.
+## Phase map
 
-### 0. Define requirements and parity
+The phases follow the roadmap dependency chain. Each phase document contains
+the traceability links, task checklists, proposed exit gate, risks, validation
+commands, bounded sub-agent opportunities, and an execution-evidence ledger.
+Sub-agent opportunities are proposals only; no sub-agent has been started for
+this planning work.
 
-**Working artifacts:** [PRD and parity matrix](PRD.md), [feature contracts](features/),
-and [SDK release-evidence template](sdk-release-evidence.md). These are drafts,
-not operator approval or proof of SDK parity. The milestone exit remains open
-until the scope and recorded defaults are reviewed and the open support questions
-are resolved or explicitly accepted.
+| Phase | Workstream | Depends on | Detailed plan |
+|---|---|---|---|
+| 0 | Define requirements and parity | None | [Phase 0](sdk-conversion/phase-0-requirements-and-parity.md) |
+| 1 | Harden the SDK runtime boundary | Phase 0 | [Phase 1](sdk-conversion/phase-1-runtime-boundary.md) |
+| 2 | Bring authoring workflows to parity | Phase 1 | [Phase 2](sdk-conversion/phase-2-authoring-parity.md) |
+| 3 | Prove engine and operational parity | Phase 2 | [Phase 3](sdk-conversion/phase-3-engine-parity.md) |
+| 4 | Run end-to-end and platform acceptance | Phase 3 | [Phase 4](sdk-conversion/phase-4-acceptance.md) |
+| 5 | Prepare release and decide cutover | Phase 4 | [Phase 5](sdk-conversion/phase-5-release-and-cutover.md) |
 
-- [ ] Interview the operator, inventory the actual Console and CLI workflows,
-  and write a parity matrix: current path, proposed SDK path, supported
-  platforms, approval boundary, evidence, and explicitly deferred behavior.
-- [ ] Author and validate reviewed PRD and feature contracts, with stable task
-  IDs, dependencies, expected outputs, and checks. Decide how changes to
-  existing target repositories and completed runs will be handled.
-- [ ] Record decisions on permissions, runtime support, model/usage behavior,
-  and compatibility at the latest before their corresponding implementation.
+Phase 5 may produce a release that keeps SDK paths opt-in. A default change is
+not implied by acceptance. If explicitly approved, cutover is a separate,
+conditional follow-up within the Phase 5 plan.
 
-**Exit:** reviewed requirements and a dependency-ordered backlog exist; no
-unreviewed assumptions about replacing classic behavior remain.
+## Status and evidence ownership
 
-### 1. Harden the SDK runtime boundary
+- This hub owns the overall roadmap, phase order, dependencies, and milestone
+  exit decisions. Update its status only when the corresponding phase evidence
+  supports the change.
+- Each phase document owns its task checklist and evidence references. Record
+  completed, failed, blocked, deferred, and not-run outcomes accurately; use
+  `not recorded` when the available sources cannot establish an outcome.
+- Use [SDK Release Evidence](sdk-release-evidence.md) for the detailed live
+  scenario and platform matrix. The Phase 4 ledger links to it rather than
+  duplicating its results.
+- Evidence should link to commits, test output, reviewed requirements, or
+  acceptance records. Do not place credentials or sensitive project content
+  in this repository.
 
-- [ ] Consolidate or deliberately align client creation, Node/runtime checks,
-  working-directory and environment handling across the launcher interview and
-  engine adapter. Keep the bundled SDK/runtime versions compatible.
-- [ ] Make startup, auth, missing runtime, unsupported platform, protocol,
-  timeout, cancellation, and cleanup failures actionable and observable.
-  Test late cancellation and concurrent workspaces without leaking processes.
-- [ ] Apply the agreed permission policy at each entry point. Preserve
-  interactive approval and the explicit opt-in autonomous behavior until a
-  reviewed change specifies otherwise; never describe process isolation as a
-  sandbox.
+## Current status
 
-**Exit:** focused lifecycle, permission, and error tests pass with a fake client
-and the existing local synthetic runtime fixture; no real credentials are
-needed for routine tests.
+| Phase | Status at plan update |
+|---|---|
+| 0 — Requirements and parity | Drafts exist; operator review and open decisions remain outstanding. |
+| 1 — Runtime boundary | Not started beyond the existing proof. |
+| 2 — Authoring parity | Not started beyond the existing proof. |
+| 3 — Engine parity | Not started beyond the existing proof. |
+| 4 — Acceptance | Broader release evidence is not run. |
+| 5 — Release and cutover | Not started; no cutover decision recorded. |
 
-### 2. Bring authoring workflows to parity
-
-- [ ] Extend the launcher and Console authoring selection/configuration to
-  expose SDK-backed paths deliberately, rather than only the special PRD
-  terminal action. Preserve runner and model precedence and old configuration.
-- [ ] Support reviewed project and feature interviews, existing-repository
-  authoring, team generation, project skills, and feature-increment
-  continuation as specified by the parity matrix. Maintain the interactive-only
-  requirements boundary and all validation, ownership, and review gates.
-- [ ] Handle streaming, questions, permission rejection, disconnect, resume
-  where supported, and stage-specific model selection or explicit unsupported
-  errors. Do not silently substitute the SDK default model.
-- [ ] Add focused CLI and Console tests, including malformed output, denied
-  permission, authoring-state invalidation, and unchanged classic runners.
-
-**Exit:** each in-scope authoring journey produces the same validated artifacts
-and review handoffs as its classic counterpart; unsupported journeys remain
-clearly labeled rather than falling through silently.
-
-### 3. Prove engine and operational parity
-
-- [ ] Exercise SDK-backed manual and automatic selection, dependencies, strict
-  phase gates, task contracts, validation, human review, retries, pause/stop,
-  replay, and task/phase sessions through the normal engine.
-- [ ] Verify concurrency isolation, timeout and process cleanup, session
-  recovery, artifact projection, audit events, and auto-commit controls
-  (including the existing default and `--no-auto-commit`).
-  Check existing projects and persisted state without rewriting history or
-  bypassing gates.
-- [ ] Integrate model inventory and usage/cost reporting only where the SDK
-  actually provides reliable evidence; otherwise retain explicit unavailable
-  status. Keep secrets and sensitive prompts out of logs.
-- [ ] Add regression tests for each changed behavior and compare failure and
-  recovery outcomes with the existing harnesses.
-
-**Exit:** parity-matrix engine scenarios pass, including failure paths and
-recovery; no task or phase is declared complete without its normal gates.
-
-### 4. End-to-end and platform acceptance
-
-- [ ] Run a fresh disposable project through a live SDK interview, review,
-  team/skills generation, manifest compilation, a small validated build, and
-  handoff. Run an incremental feature and at least one failure/recovery and
-  human-review scenario. Record commands, versions, outcomes, and known gaps
-  without storing secrets or sensitive project content.
-- [ ] Repeat the agreed migration/resume cases against a representative
-  existing project; verify classic harnesses and defaults still work. Test the
-  supported Node/OS matrix and package installation from a clean checkout.
-- [ ] Run the affected launcher, execution-adapter, and engine typechecks and
-  suites; keep synthetic SDK tests offline and live checks explicitly opt-in.
-  Review dependency advisories and document unresolved release risks.
-
-**Exit:** acceptance evidence covers the agreed scope and platforms, with
-blockers fixed and limitations documented; no inference of parity from a
-single smoke task.
-
-### 5. Release and decide cutover
-
-- [ ] Update the README, launcher and Console guides, SDK prerequisites,
-  workflow documentation, migration/rollback instructions, and changelog.
-  Describe classic history as historical and distinguish supported from
-  experimental features.
-- [ ] Review remaining limitations, platform coverage, cost/usage visibility,
-  permissions, and compatibility. Decide explicitly whether to keep SDK
-  opt-in or make it the default in this repository. Record any significant
-  architectural decision in a new ADR.
-- [ ] If a default change is approved, implement it separately with explicit
-  override, migration and rollback guidance, and regression tests. Do not
-  remove classic harnesses or change their defaults as a side effect.
-
-**Exit:** the documented release criteria are met and the operator has approved
-the release and any default change. Classic MyForge remains unaffected.
-
-## Verification commands
-
-From the repository root, after installing the relevant package dependencies:
-
-```bash
-npm run typecheck --prefix scripts/forge-launcher
-npm test --prefix scripts/forge-launcher
-npm run build --prefix scripts/forge-launcher
-npm run check:version --prefix scripts/forge-launcher
-npm run typecheck --prefix templates/skills/forge-execution-adapter
-npm test --prefix templates/skills/forge-execution-adapter
-npm run typecheck --prefix templates/skills/forge-workflow-engine
-npm test --prefix templates/skills/forge-workflow-engine
-```
-
-Use focused tests while implementing each milestone; run the applicable full
-package checks and live acceptance at its exit. The live checks require
-authentication, may incur account usage, and must use disposable repositories.
+The existing one-interview/one-task proof remains a starting point only. It
+does not check off any conversion phase or satisfy the Phase 4 acceptance gate.

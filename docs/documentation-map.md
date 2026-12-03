@@ -32,6 +32,12 @@ Before completing the change:
 | [`ARCHITECTURE.md`](../ARCHITECTURE.md) | High-level repository architecture. | Component boundaries, data flow, or system structure changes. |
 | [`plan.md`](../plan.md) | Project-level planning and direction. | Roadmap, priorities, or planned work changes. |
 
+### SDK conversion planning
+
+| Document | Authority and purpose | Update when |
+|---|---|---|
+| [`docs/sdk-conversion-plan.md`](sdk-conversion-plan.md) and [`docs/sdk-conversion/`](sdk-conversion/) | SDK conversion roadmap, phase dependencies/status, per-phase execution checklists, and evidence links. The canonical PRD and feature contracts remain the requirements source. | SDK conversion scope, milestone order, phase gates, execution status, or linked evidence changes. |
+
 ### Product and user-facing documentation
 
 | Document | Authority and purpose | Update when |
