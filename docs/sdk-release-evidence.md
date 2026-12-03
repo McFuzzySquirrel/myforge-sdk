@@ -13,9 +13,10 @@ project content.
 | Item | Recorded value |
 |------|----------------|
 | Repository / disposable-project identifier | Disposable archive of `myforge-sdk` |
-| MyForge revision | `59020fc` |
-| Node.js version | `v26.13.0` |
+| MyForge revision | `f6da19f` |
+| Node.js version | `v20.19.0`, `v22.12.0`, and `v26.13.0` |
 | OS and architecture | Linux aarch64 (arm64) |
+| npm version | `11.20.0` |
 | Copilot SDK and bundled runtime versions | `@microsoft/copilot-sdk` 2.0.5; bundled runtime version not separately recorded |
 | Authentication method (no secret values) | None; local synthetic provider with logged-in-user authentication disabled |
 
@@ -23,7 +24,8 @@ project content.
 
 | Scenario | Command / procedure | Result | Evidence or limitation |
 |----------|---------------------|--------|------------------------|
-| Clean-install local SDK runtime (Linux arm64) | `npm ci` in launcher, execution-adapter, and workflow-engine packages; run the local synthetic SDK test from the workflow-engine package | Passed | Offline synthetic endpoint; no authenticated service or live model. The first attempt preceded the execution-adapter install and failed to resolve `gray-matter`; after installing all three packages, the test passed. |
+| Clean-install local SDK runtime (Linux arm64) | `npm ci` in launcher, execution-adapter, and workflow-engine packages; run the local synthetic SDK test from the workflow-engine package under Node.js v20.19.0, v22.12.0, and v26.13.0 | Passed on all three versions | Offline synthetic endpoint; no authenticated service or live model. The first v26.13.0 attempt preceded the execution-adapter install and failed to resolve `gray-matter`; after installing all three packages, the test passed. |
+| Classic harness and default regression | `npm test --prefix scripts/forge-launcher` and `npm test --prefix templates/skills/forge-execution-adapter` | Passed locally | Launcher: 393 passed, 1 skipped; adapter: 51 passed. No live classic workflow was run. |
 | Live SDK project interview and human review | Not run | Not run | Not run |
 | Team and project-skill generation | Not run | Not run | Not run |
 | Manifest compilation and validated build | Not run | Not run | Not run |
@@ -32,13 +34,14 @@ project content.
 | Failure and recovery | Not run | Not run | Not run |
 | Human-review scenario | Not run | Not run | Not run |
 | Existing-project compatibility/resume (no automatic migration) | Not run | Not run | Not run |
-| Classic harness and default regression | Not run | Not run | Not run |
 
 ## Platform Matrix
 
 | Node.js | OS / architecture | Native runtime install | SDK execution | Supported claim |
 |---------|-------------------|------------------------|---------------|-----------------|
 | Not run | Linux x64 | Not run | Not run | None |
+| v20.19.0 | Linux arm64 (aarch64) | All three package `npm ci` installs passed; the `koffi` install script was not approved or run | Local synthetic runtime passed; no live service | None — partial candidate evidence only |
+| v22.12.0 | Linux arm64 (aarch64) | All three package `npm ci` installs passed; the `koffi` install script was not approved or run | Local synthetic runtime passed; no live service | None — partial candidate evidence only |
 | v26.13.0 | Linux arm64 (aarch64) | All three package `npm ci` installs passed; the `koffi` install script was not approved or run | Local synthetic runtime passed; no live service | None — partial candidate evidence only |
 | Not run | Windows x64 | Not run | Not run | None |
 | Not run | macOS x64 | Not run | Not run | None |
