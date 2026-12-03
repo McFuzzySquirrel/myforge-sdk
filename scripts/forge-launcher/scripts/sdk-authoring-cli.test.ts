@@ -16,6 +16,7 @@ import { HARNESS_ROOTS } from "./repo-metadata.ts";
 import { detectHarnessRoot } from "./console/paths.ts";
 import {
   finalizeSdkIdeaAuthoring,
+  finalizeSdkPrdAuthoring,
   finalizeSdkFeaturePrdAuthoring,
   finalizeSdkSkillAuthoring,
   finalizeSdkTeamAuthoring,
@@ -25,6 +26,7 @@ import {
   runSdkSkillsAuthoring,
   runSdkTeamAuthoring,
   snapshotSdkIdeaAuthoring,
+  snapshotSdkPrdAuthoring,
   snapshotSdkSkillAuthoring,
 } from "./console/sdk-authoring-cli.ts";
 
@@ -49,6 +51,65 @@ test("SDK idea completion requires a changed idea and matching root compatibilit
   assert.throws(() => finalizeSdkIdeaAuthoring(repo, snapshot), /compatibility copy identical/);
   fs.writeFileSync(path.join(repo, "IDEA.md"), "# Reviewed idea\n");
   assert.doesNotThrow(() => finalizeSdkIdeaAuthoring(repo, snapshot));
+});
+
+test("SDK PRD completion validates existing projects before recording readiness and preserves saved run data", async (t) => {
+  const repo = makeRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const preservedFiles = {
+    "docs/authoring-config.json": '{"version":1,"models":{},"runner":"copilot-sdk"}\n',
+    "docs/EXECUTION-MANIFEST.json": '{"tasks":[{"id":"task-1"}]}\n',
+    "docs/ENGINE-STATE.json": '{"completedTaskIds":["task-1"]}\n',
+    "docs/WORKFLOW-STATE.json": '{"completedTaskIds":["task-1"]}\n',
+    "docs/EXECUTION-AUDIT.jsonl": '{"action":"task.complete","taskId":"task-1"}\n',
+  };
+  for (const [file, contents] of Object.entries(preservedFiles)) {
+    fs.writeFileSync(path.join(repo, file), contents);
+  }
+  recordAuthoringStageSuccess(repo, "team", [], ".agents");
+  recordAuthoringStageSuccess(repo, "skills", [], ".agents");
+  const snapshot = snapshotSdkPrdAuthoring(repo);
+  fs.writeFileSync(path.join(repo, "docs", "PRD.md"), "# Reviewed project update\n");
+  let validationCalls = 0;
+
+  await assert.rejects(finalizeSdkPrdAuthoring(repo, snapshot, async () => {
+    validationCalls++;
+    throw new Error("canonical validation failed");
+  }), /canonical validation failed/);
+  assert.equal(readAuthoringState(repo).stages.prd, undefined);
+  assert.equal(authoringStageIsCurrent(repo, "team", ".agents"), false);
+  assert.equal(authoringStageIsCurrent(repo, "skills", ".agents"), false);
+
+  await finalizeSdkPrdAuthoring(repo, snapshot, async () => {
+    validationCalls++;
+    return ["docs/PRD.md", "docs/features/core.md"];
+  });
+
+  assert.equal(validationCalls, 2);
+  assert.equal(readAuthoringState(repo).stages.prd?.status, "complete");
+  assert.equal(authoringStageIsCurrent(repo, "team", ".agents"), false);
+  assert.equal(authoringStageIsCurrent(repo, "skills", ".agents"), false);
+  for (const [file, contents] of Object.entries(preservedFiles)) {
+    assert.equal(fs.readFileSync(path.join(repo, file), "utf8"), contents);
+  }
+});
+
+test("SDK PRD completion rejects changes to protected existing-project state", async (t) => {
+  for (const file of ["docs/authoring-config.json", "docs/WORKFLOW-STATE.json"]) {
+    const repo = makeRepo();
+    t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+    const snapshot = snapshotSdkPrdAuthoring(repo);
+    fs.writeFileSync(path.join(repo, file), "{}\n");
+    let validationCalled = false;
+
+    await assert.rejects(finalizeSdkPrdAuthoring(repo, snapshot, async () => {
+      validationCalled = true;
+      return ["docs/PRD.md", "docs/features/core.md"];
+    }), /modified project settings/);
+
+    assert.equal(validationCalled, false);
+    assert.equal(readAuthoringState(repo).stages.prd, undefined);
+  }
 });
 
 test("SDK feature completion refuses unchanged features without validating or recording success", async (t) => {

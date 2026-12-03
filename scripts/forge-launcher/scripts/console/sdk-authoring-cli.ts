@@ -118,6 +118,18 @@ function protectedTeamInputs(): string[] {
   ];
 }
 
+function protectedPrdInputs(): string[] {
+  return [
+    "IDEA.md",
+    "docs/IDEA.md",
+    "docs/requirements-source.md",
+    "docs/authoring-config.json",
+    "docs/authoring-state.json",
+    ...HARNESS_ROOTS.flatMap((root) => [join(root, "agents"), join(root, "skills")]),
+    ...protectedTeamInputs(),
+  ];
+}
+
 interface SdkSkillAuthoringSnapshot {
   harnessRoot: HarnessRoot;
   inputFingerprint: string;
@@ -129,6 +141,14 @@ interface SdkSkillAuthoringSnapshot {
 
 export interface SdkIdeaAuthoringSnapshot {
   ideaFingerprint: string;
+}
+
+export interface SdkPrdAuthoringSnapshot {
+  protectedFingerprint: string;
+}
+
+export function snapshotSdkPrdAuthoring(repoRoot: string): SdkPrdAuthoringSnapshot {
+  return { protectedFingerprint: fingerprintFiles(repoRoot, protectedPrdInputs()) };
 }
 
 export function snapshotSdkIdeaAuthoring(repoRoot: string): SdkIdeaAuthoringSnapshot {
@@ -265,10 +285,22 @@ export async function finalizeSdkFeaturePrdAuthoring(
 
 export async function runSdkPrdAuthoring(repoRoot = process.cwd()): Promise<void> {
   await runSdkInteractiveAuthoring(repoRoot, "forge-build-prd", async (client, directories, io) => {
+    const snapshot = snapshotSdkPrdAuthoring(repoRoot);
     await runSdkPrdInterview(client, repoRoot, directories, io);
-    const outputs = await validateAuthoredPrd(repoRoot);
-    recordValidatedPrd(repoRoot, outputs);
+    await finalizeSdkPrdAuthoring(repoRoot, snapshot);
   });
+}
+
+export async function finalizeSdkPrdAuthoring(
+  repoRoot: string,
+  snapshot: SdkPrdAuthoringSnapshot,
+  validate: typeof validateAuthoredPrd = validateAuthoredPrd,
+): Promise<void> {
+  if (fingerprintFiles(repoRoot, protectedPrdInputs()) !== snapshot.protectedFingerprint) {
+    throw new Error("SDK PRD authoring modified project settings, existing Idea/source files, agent/skill content, or execution state.");
+  }
+  const outputs = await validate(repoRoot);
+  recordValidatedPrd(repoRoot, outputs);
 }
 
 export async function runSdkIdeaAuthoring(repoRoot = process.cwd()): Promise<void> {

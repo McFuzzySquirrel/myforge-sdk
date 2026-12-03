@@ -296,6 +296,9 @@ generated packages, records stage state, and refuses changes to protected
 inputs, unrelated packages, or compiler/engine-owned artifacts. Team and
 skills authoring are also available as Console Terminal targets when the
 Copilot SDK runner is selected; other runner selections fail explicitly.
+SDK PRD authoring rejects completion if saved runner settings, the existing
+Idea/source files, agent/skill content, or execution state changed during the
+interview; canonical PRD validation still runs before readiness is recorded.
 SDK feature-increment continuation is available through the Console Overview
 or `forge-launcher sdk-feature-increment-continue`; it requires an existing
 PRD and generated team, validates the feature, runs team and skills interviews,

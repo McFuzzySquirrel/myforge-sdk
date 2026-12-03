@@ -126,6 +126,8 @@ document and pass canonical validation. CLI alternatives are
 for explicit confirmation before writing `docs/IDEA.md` and the identical root
 compatibility copy. Feature-increment continuation is available through the
 Console Overview when an existing PRD and generated team are present.
+SDK PRD authoring also checks that saved runner settings, the source Idea,
+agent/skill content, and execution state were not changed during the interview.
 Configured SDK model overrides fail without falling back. This option has
 [SDK prerequisites](workflow-engine.md#experimental-copilot-sdk) and does not
 replace the normal authoring session.

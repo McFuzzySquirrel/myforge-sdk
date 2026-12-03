@@ -4,6 +4,17 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.142
+
+### Protect existing project state during SDK PRD authoring
+
+- Reject successful SDK PRD finalization if saved authoring settings, the
+  source Idea, team/skill content, or execution state changed during the
+  interview.
+- Continue to validate canonical PRD artifacts before recording readiness.
+
+---
+
 ## December 2026 - v3.141
 
 ### Add opt-in SDK idea exploration
