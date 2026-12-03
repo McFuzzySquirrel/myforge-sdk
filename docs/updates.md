@@ -4,6 +4,15 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.144
+
+### Patch vulnerable runtime dependencies
+
+- Raise the `cross-spawn` and `ws` dependency floors and lockfile versions beyond
+  the audited vulnerable ranges in the launcher and workflow engine.
+
+---
+
 ## December 2026 - v3.143
 
 ### Complete the SDK authoring safeguards

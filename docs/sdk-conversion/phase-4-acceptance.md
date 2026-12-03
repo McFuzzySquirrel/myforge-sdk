@@ -1,9 +1,9 @@
 # Phase 4 — End-to-end and platform acceptance
 
 - **Main plan:** [MyForge SDK conversion plan](../sdk-conversion-plan.md)
-- **Status:** In progress; reviewed scope, classic regressions, and offline
-  package checks are recorded. Live scenarios and the platform matrix are not
-  run; dependency advisories remain open.
+- **Status:** In progress; reviewed scope, classic regressions, offline package
+  checks, and dependency advisory remediation are recorded. Live scenarios and
+  the platform matrix are not run.
 - **Dependency:** Phase 3 exit gate.
 
 ## Purpose and traceability
@@ -120,6 +120,6 @@ the release decision.
 | P4-04 | Not run | [Release evidence template](../sdk-release-evidence.md) | Reviewed compatibility/resume scenarios must preserve state; no automatic migration. |
 | P4-05 | Passed (local regression suites) | `npm test --prefix scripts/forge-launcher` (393 passed, 1 skipped) includes classic runner defaults in [`launcher.test.ts`](../../scripts/forge-launcher/scripts/launcher.test.ts#L238); `npm test --prefix templates/skills/forge-execution-adapter` passed (51 tests). | Local suites only; no live classic workflow was run. |
 | P4-06 | Not run | [Release evidence template](../sdk-release-evidence.md) | Candidate matrix selected; support remains unverified. |
-| P4-07 | Checks passed; advisories open | Launcher: typecheck, tests (393 passed, 1 skipped), and build passed; execution adapter: typecheck and tests passed (51 passed); workflow engine: typecheck and tests passed (331 passed, 7 skipped). `npm audit` reported no findings for the execution adapter, but found direct `cross-spawn` critical advisories in the launcher and engine (GHSA-ghv9-86vm-4v8m) and a direct `ws` high advisory in the launcher (GHSA-37g9-w4hg-h9qr); fixes are available. | Dependency updates were not made in this acceptance slice. The unresolved critical/high advisories block release acceptance until resolved or explicitly dispositioned. |
+| P4-07 | Passed; advisories remediated | Launcher: typecheck, tests (393 passed, 1 skipped), and build passed; execution adapter: typecheck and tests passed (51 passed); workflow engine: typecheck and tests passed (331 passed, 7 skipped). Raised the launcher and engine `cross-spawn` floors to `^7.0.7` and launcher `ws` to `^8.22.3`; all three package audits now report zero vulnerabilities. | Live/platform acceptance remains unrun; package validation is local. |
 | P4-08 | Not run | [Release evidence template](../sdk-release-evidence.md) | Template environment/scenario fields remain not run. |
 | P4-09 | Not run | Not recorded | Inspect before evidence is committed. |
