@@ -89,11 +89,12 @@ requires a changed feature document and canonical PRD validation. SDK-backed
 feature-increment continuation is not implemented yet; until then, choose a
 classic runner explicitly before using `feature-increment-continue`. SDK team
 generation is available separately through `forge-launcher sdk-team
---repo <path>`; it is not yet exposed as a Console Terminal target. Idea,
-project-skill, feature-increment team updates, and other unsupported SDK
-targets fail explicitly without starting a classic runner. No verified SDK
-model inventory is available: configured PRD or team model overrides are
-rejected, and unconfigured sessions use the SDK default model.
+--repo <path>` and project-skill generation through `forge-launcher sdk-skills
+--repo <path>`; neither is exposed as a Console Terminal target. Idea and
+feature-increment team updates remain unsupported SDK targets and fail
+explicitly without starting a classic runner. No verified SDK model inventory
+is available: configured PRD, team, or skills model overrides are rejected,
+and unconfigured sessions use the SDK default model.
 The SDK needs Node.js `^20.19.0 ||
 >=22.12.0`, a supported runtime platform, Copilot authentication and network
 access. It is not a sandbox; see [SDK limitations](workflow-engine.md#experimental-copilot-sdk).

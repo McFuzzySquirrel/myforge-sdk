@@ -507,7 +507,11 @@ function autobuildCommand(): string {
 }
 
 function buildSkillsPrompt(): string {
-  return `/forge-build-project-skills Consume docs/SKILL-CANDIDATES.json. Use ${harnessRootDir()}/skills/ and ${harnessRootDir()}/agents/. ` +
+  return buildSkillsPromptForHarness(harnessRootDir());
+}
+
+export function buildSkillsPromptForHarness(harnessRoot: HarnessRoot): string {
+  return `/forge-build-project-skills Consume docs/SKILL-CANDIDATES.json. Use ${harnessRoot}/skills/ and ${harnessRoot}/agents/. ` +
     "Create or extend only planned skills, reuse unchanged packages, honor omit decisions, and run structural and per-axis review gates. " +
     "Do not regenerate the team, modify its ownership or handoff, compile a manifest, or start the build. Headless: proceed with authorized defaults.";
 }
@@ -642,6 +646,13 @@ export async function validateSdkTeamAuthoring(repoDir: string): Promise<string[
   return withLauncherSession({ nonInteractive: true }, async () => {
     setupStateForRepo(path.resolve(repoDir));
     return validateAuthoringOutputs("team", "forge-build-agent-team", new Set(), { runner: "copilot-sdk" });
+  });
+}
+
+export async function validateSdkSkillAuthoring(repoDir: string): Promise<string[]> {
+  return withLauncherSession({ nonInteractive: true }, async () => {
+    setupStateForRepo(path.resolve(repoDir));
+    return validateAuthoringOutputs("skills", "forge-build-project-skills", new Set(), { runner: "copilot-sdk" });
   });
 }
 

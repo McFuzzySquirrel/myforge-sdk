@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -8,20 +8,22 @@ import { detectHarnessRoot } from "./paths.ts";
 import { validateAuthoredPrd } from "../prd-validation.ts";
 import type { AuthoringModels } from "../authoring-config.ts";
 import { resolveAuthoringModel, type AuthoringInvocation } from "../authoring-inventory.ts";
-import { HARNESS_ROOTS } from "../repo-metadata.ts";
+import { HARNESS_ROOTS, type HarnessRoot } from "../repo-metadata.ts";
 import {
+  authoringStageIsCurrent,
   featureIncrementHandoffHasChange,
   fingerprintFiles,
-  authoringStageIsCurrent,
+  readSkillCandidates,
   readAuthoringState,
   recordAuthoringStageSuccess,
   recordFeatureIncrementHandoff,
   saveAuthoringStage,
   stageInputFingerprint,
+  type SkillCandidates,
 } from "../authoring-state.ts";
-import { buildTeamPrompt, validateSdkTeamAuthoring } from "../launcher.ts";
+import { buildSkillsPromptForHarness, buildTeamPrompt, validateSdkSkillAuthoring, validateSdkTeamAuthoring } from "../launcher.ts";
 import { assertSupportedSdkNodeRuntime, sdkRuntimeEnvironment } from "../sdk-runtime-env.ts";
-import { runSdkFeaturePrdInterview, runSdkPrdInterview, runSdkTeamInterview } from "./sdk-interview.ts";
+import { runSdkFeaturePrdInterview, runSdkPrdInterview, runSdkSkillsInterview, runSdkTeamInterview } from "./sdk-interview.ts";
 
 type SdkInterviewClient = Pick<import("@microsoft/copilot-sdk").CopilotClient, "createSession">;
 type InterviewIo = { ask(question: string): Promise<string>; write(text: string): void };
@@ -98,6 +100,94 @@ function protectedTeamInputs(): string[] {
     "docs/WORKFLOW-STATE.json",
     "docs/EXECUTION-AUDIT.jsonl",
   ];
+}
+
+interface SdkSkillAuthoringSnapshot {
+  harnessRoot: HarnessRoot;
+  inputFingerprint: string;
+  protectedInputs: string[];
+  protectedFingerprint: string;
+  existingSkillEntries: string[];
+  plannedSkillNames: string[];
+}
+
+function activeSkillEntries(repoRoot: string, harnessRoot: HarnessRoot): string[] {
+  const directory = join(repoRoot, harnessRoot, "skills");
+  if (!existsSync(directory)) return [];
+  const stats = lstatSync(directory);
+  if (stats.isSymbolicLink() || !stats.isDirectory()) {
+    throw new Error(`SDK skill generation requires a real skills directory: ${directory}`);
+  }
+  return readdirSync(directory).sort();
+}
+
+export function snapshotSdkSkillAuthoring(
+  repoRoot: string,
+  harnessRoot: HarnessRoot,
+  candidates: SkillCandidates,
+): SdkSkillAuthoringSnapshot {
+  const plannedSkillNames = candidates.candidates
+    .filter((candidate) => candidate.action === "create" || candidate.action === "extend")
+    .map((candidate) => candidate.name);
+  const existingSkillEntries = activeSkillEntries(repoRoot, harnessRoot);
+  for (const name of plannedSkillNames) {
+    const candidatePath = join(repoRoot, harnessRoot, "skills", name);
+    if (existsSync(candidatePath) && lstatSync(candidatePath).isSymbolicLink()) {
+      throw new Error(`SDK skill generation cannot write through a skill-package symlink: ${candidatePath}`);
+    }
+  }
+  const protectedInputs = [
+    ...HARNESS_ROOTS.filter((root) => root !== harnessRoot).map((root) => join(root, "skills")),
+    ...existingSkillEntries
+      .filter((name) => !plannedSkillNames.includes(name))
+      .map((name) => join(harnessRoot, "skills", name)),
+    "docs/EXECUTION-MANIFEST.json",
+    "docs/agent-responsibility-matrix.md",
+    "docs/ENGINE-STATE.json",
+    "docs/PROGRESS.md",
+    "docs/WORKFLOW-STATE.json",
+    "docs/EXECUTION-AUDIT.jsonl",
+  ];
+  return {
+    harnessRoot,
+    inputFingerprint: stageInputFingerprint(repoRoot, "skills", harnessRoot),
+    protectedInputs,
+    protectedFingerprint: fingerprintFiles(repoRoot, protectedInputs),
+    existingSkillEntries,
+    plannedSkillNames,
+  };
+}
+
+export async function finalizeSdkSkillAuthoring(
+  repoRoot: string,
+  snapshot: SdkSkillAuthoringSnapshot,
+  validate: typeof validateSdkSkillAuthoring = validateSdkSkillAuthoring,
+): Promise<void> {
+  const assertProtectedInputs = () => {
+    if (stageInputFingerprint(repoRoot, "skills", snapshot.harnessRoot) !== snapshot.inputFingerprint) {
+      throw new Error("SDK skill authoring changed its canonical PRD, team, or candidate inputs.");
+    }
+    if (fingerprintFiles(repoRoot, snapshot.protectedInputs) !== snapshot.protectedFingerprint) {
+      throw new Error("SDK skill authoring modified an unrelated skill package or compiler/engine-owned artifact.");
+    }
+    const expectedEntries = [...new Set([...snapshot.existingSkillEntries, ...snapshot.plannedSkillNames])].sort();
+    if (JSON.stringify(activeSkillEntries(repoRoot, snapshot.harnessRoot)) !== JSON.stringify(expectedEntries)) {
+      throw new Error("SDK skill authoring created or removed an unplanned skills-directory entry.");
+    }
+  };
+
+  assertProtectedInputs();
+  const outputs = await validate(repoRoot);
+  assertProtectedInputs();
+  const candidates = readSkillCandidates(repoRoot);
+  if (!candidates) throw new Error("Missing docs/SKILL-CANDIDATES.json; run team authoring first.");
+  recordAuthoringStageSuccess(repoRoot, "skills", outputs, snapshot.harnessRoot);
+  const stage = readAuthoringState(repoRoot).stages.skills!;
+  saveAuthoringStage(repoRoot, "skills", {
+    ...stage,
+    noSkillsRequired: candidates.candidates.every((candidate) => candidate.action === "omit"),
+    reusedSkills: candidates.candidates.filter((candidate) => candidate.action === "reuse").map((candidate) => candidate.name),
+  });
 }
 
 export async function finalizeSdkTeamAuthoring(
@@ -197,6 +287,74 @@ export async function runSdkTeamAuthoring(repoRoot = process.cwd(), models: Auth
     const stage = readAuthoringState(repoRoot).stages.team;
     if (stage && (stage.status === "running" || stage.status === "complete")) {
       saveAuthoringStage(repoRoot, "team", {
+        ...stage,
+        status: "failed",
+        completedAt: new Date().toISOString(),
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    throw error;
+  }
+}
+
+export async function runSdkSkillsAuthoring(repoRoot = process.cwd(), models: AuthoringModels = {}): Promise<void> {
+  if (process.env.FORGE_RUN_WITH?.trim() === "stub") {
+    throw new Error("FORGE_RUN_WITH=stub is an offline lock; SDK authoring will not start.");
+  }
+  repoRoot = path.resolve(repoRoot);
+  const harnessRoot = detectHarnessRoot(repoRoot);
+  if (!harnessRoot) throw new Error("Could not resolve a supported project harness root for skill authoring.");
+  const team = readAuthoringState(repoRoot).stages.team;
+  if (!team || !authoringStageIsCurrent(repoRoot, "team", harnessRoot)) {
+    throw new Error("SDK project-skill generation requires a current validated team stage; run draft-team or sdk-team first.");
+  }
+  const candidates = readSkillCandidates(repoRoot);
+  if (!candidates) throw new Error("Missing docs/SKILL-CANDIDATES.json; run team authoring first.");
+  const invocation = await resolveAuthoringModel(repoRoot, "skills", "copilot-sdk", models);
+  if (authoringStageIsCurrent(repoRoot, "skills", harnessRoot)) {
+    stdout.write("Project skills are already current; no SDK session was started.\n");
+    return;
+  }
+  if (candidates.candidates.every((candidate) => candidate.action === "omit")) {
+    saveAuthoringStage(repoRoot, "skills", {
+      status: "complete",
+      inputFingerprint: stageInputFingerprint(repoRoot, "skills", harnessRoot),
+      outputs: [],
+      outputFingerprint: fingerprintFiles(repoRoot, []),
+      completedAt: new Date().toISOString(),
+      invocation: { ...invocation, skill: "forge-build-project-skills" },
+      noSkillsRequired: true,
+      reusedSkills: [],
+    });
+    stdout.write("Project skills complete: no skills required.\n");
+    return;
+  }
+
+  const snapshot = snapshotSdkSkillAuthoring(repoRoot, harnessRoot, candidates);
+  const stageInvocation: AuthoringInvocation = { ...invocation, skill: "forge-build-project-skills" };
+  saveAuthoringStage(repoRoot, "skills", {
+    status: "running",
+    inputFingerprint: snapshot.inputFingerprint,
+    outputs: [],
+    startedAt: new Date().toISOString(),
+    invocation: stageInvocation,
+  });
+  try {
+    await runSdkInteractiveAuthoring(repoRoot, "forge-build-project-skills", async (client, directories, io) => {
+      await runSdkSkillsInterview(
+        client,
+        repoRoot,
+        directories,
+        io,
+        buildSkillsPromptForHarness(harnessRoot),
+      );
+      await finalizeSdkSkillAuthoring(repoRoot, snapshot);
+      io.write(`\nProject skills passed validation. Review ${join(harnessRoot, "skills")}/ before continuing to manifest compilation.\n`);
+    });
+  } catch (error) {
+    const stage = readAuthoringState(repoRoot).stages.skills;
+    if (stage && (stage.status === "running" || stage.status === "complete")) {
+      saveAuthoringStage(repoRoot, "skills", {
         ...stage,
         status: "failed",
         completedAt: new Date().toISOString(),

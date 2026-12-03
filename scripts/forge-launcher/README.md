@@ -55,7 +55,8 @@ the queued command it prints.
 | `forge-launcher draft-prd \| draft-existing-prd [--repo <path>]` | Report the interactive requirements handoff. The PRD is never authored headlessly — see [ADR-060](../../docs/adr/060-interactive-requirements-authoring.md). |
 | `forge-launcher sdk-prd [--repo <path>]` | Run the opt-in Copilot SDK PRD interview. |
 | `forge-launcher sdk-feature-prd --prompt <text> [--repo <path>]` | Run an opt-in SDK feature interview and validate canonical requirements; feature-increment continuation is not yet supported. |
-| `forge-launcher sdk-team [--repo <path>]` | Generate an agent team interactively from a validated PRD; project-skill generation remains a separate classic-runner stage. |
+| `forge-launcher sdk-team [--repo <path>]` | Generate an agent team interactively from a validated PRD; project-skill generation is a separate `sdk-skills` stage. |
+| `forge-launcher sdk-skills [--repo <path>]` | Generate or reconcile project-skill packages interactively from a current team and candidate handoff. |
 | `forge-launcher compile-manifest [--repo <path>]` | Headless build-prep stage: install the adapter if needed and write `docs/EXECUTION-MANIFEST.json` without starting the engine. |
 | `forge-launcher retire [--repo <path>] [--apply]` | Retire Forge requirements, engine state, and skills; keep the generated agents as a repository-derived support team. |
 

@@ -120,6 +120,7 @@ forge-launcher draft-existing-prd --repo <path> [model flags]
 forge-launcher sdk-prd [--repo <path>] [--prd-model <id|inherit>]
 forge-launcher sdk-feature-prd --prompt "Describe the feature" [--repo <path>] [--prd-model <id|inherit>]
 forge-launcher sdk-team [--repo <path>] [--team-model <id|inherit>]
+forge-launcher sdk-skills [--repo <path>] [--skills-model <id|inherit>]
 forge-launcher draft-team --repo <path> [model flags]
 forge-launcher feature-prd --repo <path> --prompt "Describe the feature"
 forge-launcher feature-increment --repo <path> --prompt "Describe the increment"
@@ -283,17 +284,19 @@ including `--runner`, so an offline run never spawns a real runner.
 `copilot-sdk` supports interactive PRD authoring through `forge-launcher
 sdk-prd`, feature-PRD authoring through `forge-launcher sdk-feature-prd
 --prompt <text>` or the Console Terminal, and interactive agent-team generation
-through `forge-launcher sdk-team`. Team generation validates the existing PRD,
-checks generated agent frontmatter and the skill-candidate handoff, records
-stage state, and refuses changes to canonical PRD inputs, skill packages, or
-compiler/engine-owned artifacts. The Console Terminal does not yet expose the
-team target. Feature-increment team updates, project-skill generation, and
-end-to-end SDK continuation remain unsupported; explicitly select a classic
-runner for those stages. The SDK does not expose a verified authoring-model
-inventory; configured PRD or team model overrides therefore fail explicitly
-instead of being ignored, and an unconfigured session uses the SDK default
-model. Idea and other unsupported authoring journeys never fall back to a
-classic runner. `authoring-models` remains a classic-runner inventory command.
+through `forge-launcher sdk-team`, and project-skill generation through
+`forge-launcher sdk-skills`. Team generation validates the existing PRD and
+generated handoff; skill generation requires a current team stage, validates
+generated packages, records stage state, and refuses changes to protected
+inputs, unrelated packages, or compiler/engine-owned artifacts. Team and
+skills commands are CLI-only, not Console Terminal targets. Feature-increment
+team updates and end-to-end SDK continuation remain unsupported; explicitly
+select a classic runner for those stages. The SDK does not expose a verified
+authoring-model inventory; configured PRD, team, or skills model overrides
+therefore fail explicitly instead of being ignored, and an unconfigured
+session uses the SDK default model. Idea and other unsupported authoring
+journeys never fall back to a classic runner. `authoring-models` remains a
+classic-runner inventory command.
 
 The separate project-skill stage consumes `docs/SKILL-CANDIDATES.json` and
 records its result in `docs/authoring-state.json`. Each stage records status,

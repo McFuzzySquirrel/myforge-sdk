@@ -107,3 +107,16 @@ export function runSdkTeamInterview(
     prompt: `${teamPrompt}\n\nWork interactively: ask me about unresolved ownership or requirement ambiguities before writing. Preserve unaffected existing agents, do not create or modify skill packages or compiler/engine artifacts, and do not commit. After generation, summarize the proposed team and handoff for my review.`,
   });
 }
+
+export function runSdkSkillsInterview(
+  client: Pick<CopilotClient, "createSession">,
+  repoRoot: string,
+  directories: string[],
+  io: { ask(question: string): Promise<string>; write(text: string): void },
+  skillsPrompt: string,
+): Promise<void> {
+  return runSdkInterview(client, repoRoot, directories, io, {
+    opening: "Experimental Copilot SDK project-skill generation using the SDK default model.",
+    prompt: `${skillsPrompt}\n\nWork interactively: inspect the immutable candidate handoff and current team, ask about unresolved create/extend decisions before writing, and use forge-skill-review for every changed package. Preserve unaffected skill packages and do not modify docs/SKILL-CANDIDATES.json, agents, canonical PRD files, compiler/engine artifacts, or commit changes. After review, summarize changed packages and remaining limitations for my review.`,
+  });
+}

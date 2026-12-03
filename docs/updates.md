@@ -4,6 +4,19 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.137
+
+### Add opt-in SDK project-skill generation
+
+- Add `forge-launcher sdk-skills` to generate or reconcile project-skill
+  packages interactively from a current team and candidate handoff.
+- Validate generated skills, record stage state, and protect canonical inputs,
+  unrelated skills, and compiler/engine artifacts.
+- Keep SDK skill generation CLI-only; feature-increment continuation and Console
+  skill routing remain unsupported.
+
+---
+
 ## December 2026 - v3.136
 
 ### Add opt-in SDK team generation

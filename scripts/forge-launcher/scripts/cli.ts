@@ -10,7 +10,7 @@ import { REDERIVE_STEPS, type RederiveStepId } from "./rederive-state.ts";
 import { AUTHORING_STAGES, isRunnerChoice, loadAuthoringConfig, saveAuthoringConfig, type AuthoringModels, type AuthoringOptions, type AuthoringRunnerChoice } from "./authoring-config.ts";
 import { readAuthoringInventory, refreshAuthoringInventory, resolveAuthoringModel } from "./authoring-inventory.ts";
 import { detectRepoRoot } from "./paths.ts";
-import { runSdkFeaturePrdAuthoring, runSdkPrdAuthoring, runSdkTeamAuthoring } from "./console/sdk-authoring-cli.ts";
+import { runSdkFeaturePrdAuthoring, runSdkPrdAuthoring, runSdkSkillsAuthoring, runSdkTeamAuthoring } from "./console/sdk-authoring-cli.ts";
 import { PromptCancelled, prompts } from "./prompts.ts";
 import { checkForUpdate, printUpdateNotice } from "./update-check.ts";
 
@@ -46,6 +46,7 @@ Usage:
   forge-launcher sdk-prd [--repo <path>]       # experimental interactive Copilot SDK PRD interview
   forge-launcher sdk-feature-prd --prompt <text> [--repo <path>] # experimental SDK feature authoring
   forge-launcher sdk-team [--repo <path>]       # experimental interactive Copilot SDK team generation
+  forge-launcher sdk-skills [--repo <path>]     # experimental interactive Copilot SDK project-skill generation
   forge-launcher compile-manifest [--repo <path>]  # headless: team → execution manifest
   forge-launcher rederive [--repo <path>] [--from team|skills|manifest]
                                 # headless chain: team → project skills → manifest
@@ -59,7 +60,7 @@ Launcher options:
   --skills-model <id|inherit>  Select the skills authoring model.
   --runner <copilot|opencode|claude|copilot-sdk|inherit>
                       Select the authoring runner (inherit uses the harness rule).
-                      copilot-sdk is experimental and supports interactive PRD, feature-PRD, and team authoring.
+                      copilot-sdk is experimental and supports interactive PRD, feature-PRD, team, and project-skill authoring.
   --non-interactive   Skip all interactive prompts (requires env vars; see docs/forge-launcher.md).
   --headless          Drive the queued skill directly from the terminal via
                       'opencode run --auto' or 'copilot -p --yolo' instead of opening a CLI.
@@ -199,8 +200,26 @@ async function main(): Promise<number> {
         return 0;
       } else throw new Error(`Unknown option: ${args[i]}`);
     }
-    await resolveAuthoringModel(repo, "team", "copilot-sdk", models);
     await runSdkTeamAuthoring(repo, models);
+    return 0;
+  }
+
+  if (args[0] === "sdk-skills") {
+    if (requestedRunner !== undefined && requestedRunner !== "copilot-sdk") {
+      throw new Error("sdk-skills only supports the copilot-sdk runner.");
+    }
+    let repo = detectRepoRoot();
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === "--repo") {
+        const value = args[++i];
+        if (!value) throw new Error("--repo requires a path.");
+        repo = path.resolve(value);
+      } else if (args[i] === "-h" || args[i] === "--help") {
+        process.stdout.write("forge-launcher sdk-skills [--repo <path>] [--skills-model <id|inherit>]  # interactive; SDK default model\n");
+        return 0;
+      } else throw new Error(`Unknown option: ${args[i]}`);
+    }
+    await runSdkSkillsAuthoring(repo, models);
     return 0;
   }
 

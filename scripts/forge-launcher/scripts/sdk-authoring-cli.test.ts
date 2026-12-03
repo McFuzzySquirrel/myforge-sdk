@@ -6,6 +6,7 @@ import { test } from "node:test";
 import {
   fingerprintFiles,
   featureIncrementHandoffHasChange,
+  recordAuthoringStageSuccess,
   readAuthoringState,
   recordFeatureIncrementHandoff,
   stageInputFingerprint,
@@ -14,9 +15,12 @@ import { HARNESS_ROOTS } from "./repo-metadata.ts";
 import { detectHarnessRoot } from "./console/paths.ts";
 import {
   finalizeSdkFeaturePrdAuthoring,
+  finalizeSdkSkillAuthoring,
   finalizeSdkTeamAuthoring,
   runSdkFeaturePrdAuthoring,
+  runSdkSkillsAuthoring,
   runSdkTeamAuthoring,
+  snapshotSdkSkillAuthoring,
 } from "./console/sdk-authoring-cli.ts";
 
 function makeRepo(): string {
@@ -171,6 +175,144 @@ test("the stub offline lock blocks direct SDK team authoring", async () => {
   process.env.FORGE_RUN_WITH = "stub";
   try {
     await assert.rejects(runSdkTeamAuthoring("/missing"), /offline lock/);
+  } finally {
+    if (prior === undefined) delete process.env.FORGE_RUN_WITH;
+    else process.env.FORGE_RUN_WITH = prior;
+  }
+});
+
+function makeSkillRepo(action: "create" | "reuse" | "omit"): string {
+  const repo = makeRepo();
+  fs.writeFileSync(path.join(repo, ".agents", "agents", "developer.md"), '---\nname: developer\ndescription: "Project developer"\n---\n');
+  fs.writeFileSync(path.join(repo, "docs", "SKILL-CANDIDATES.json"), JSON.stringify({
+    version: 1,
+    candidates: [{
+      name: "project-helper",
+      description: "Help with project-specific procedures.",
+      consumers: ["developer"],
+      action,
+      reason: "The project requirements justify this process.",
+    }],
+  }));
+  recordAuthoringStageSuccess(repo, "team", [".agents/agents", "docs/SKILL-CANDIDATES.json"], ".agents");
+  return repo;
+}
+
+test("SDK skill completion validates outputs and records stage metadata", async (t) => {
+  const repo = makeSkillRepo("create");
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const candidates = {
+    version: 1 as const,
+    candidates: [{
+      name: "project-helper",
+      description: "Help with project-specific procedures.",
+      consumers: ["developer"],
+      action: "create" as const,
+      reason: "The project requirements justify this process.",
+    }],
+  };
+  const snapshot = snapshotSdkSkillAuthoring(repo, ".agents", candidates);
+  const output = ".agents/skills/project-helper/SKILL.md";
+  fs.mkdirSync(path.dirname(path.join(repo, output)), { recursive: true });
+  fs.writeFileSync(path.join(repo, output), "---\nname: project-helper\n---\n");
+  let validationCalled = false;
+
+  await finalizeSdkSkillAuthoring(repo, snapshot, async () => {
+    validationCalled = true;
+    return [output];
+  });
+
+  const stage = readAuthoringState(repo).stages.skills;
+  assert.equal(validationCalled, true);
+  assert.equal(stage?.status, "complete");
+  assert.equal(stage?.noSkillsRequired, false);
+  assert.deepEqual(stage?.outputs, [output]);
+});
+
+test("SDK skill completion rejects changes to an unrelated package", async (t) => {
+  const repo = makeSkillRepo("create");
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const candidates = {
+    version: 1 as const,
+    candidates: [{
+      name: "project-helper", description: "Project helper.", consumers: ["developer"],
+      action: "create" as const, reason: "Required by project requirements.",
+    }],
+  };
+  fs.mkdirSync(path.join(repo, ".agents", "skills", "untouched"), { recursive: true });
+  fs.writeFileSync(path.join(repo, ".agents", "skills", "untouched", "SKILL.md"), "# Untouched\n");
+  const snapshot = snapshotSdkSkillAuthoring(repo, ".agents", candidates);
+  fs.writeFileSync(path.join(repo, ".agents", "skills", "untouched", "SKILL.md"), "# Changed\n");
+
+  await assert.rejects(finalizeSdkSkillAuthoring(repo, snapshot, async () => []), /unrelated skill package/);
+  assert.equal(readAuthoringState(repo).stages.skills, undefined);
+});
+
+test("SDK skill completion rejects changed team and candidate inputs", async (t) => {
+  const repo = makeSkillRepo("create");
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const candidates = {
+    version: 1 as const,
+    candidates: [{
+      name: "project-helper", description: "Project helper.", consumers: ["developer"],
+      action: "create" as const, reason: "Required by project requirements.",
+    }],
+  };
+  const snapshot = snapshotSdkSkillAuthoring(repo, ".agents", candidates);
+  fs.writeFileSync(path.join(repo, "docs", "SKILL-CANDIDATES.json"), '{"version":1,"candidates":[]}\n');
+
+  await assert.rejects(finalizeSdkSkillAuthoring(repo, snapshot, async () => []), /changed its canonical PRD, team, or candidate inputs/);
+  assert.equal(readAuthoringState(repo).stages.skills, undefined);
+});
+
+test("SDK reuse-only skill output records reused names without vendoring packages", async (t) => {
+  const repo = makeSkillRepo("reuse");
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const candidates = {
+    version: 1 as const,
+    candidates: [{
+      name: "project-helper", description: "Reused helper.", consumers: ["developer"],
+      action: "reuse" as const, reason: "Available outside this repository.",
+    }],
+  };
+  const snapshot = snapshotSdkSkillAuthoring(repo, ".agents", candidates);
+
+  await finalizeSdkSkillAuthoring(repo, snapshot, async () => []);
+
+  const stage = readAuthoringState(repo).stages.skills;
+  assert.equal(stage?.status, "complete");
+  assert.equal(stage?.noSkillsRequired, false);
+  assert.deepEqual(stage?.reusedSkills, ["project-helper"]);
+  assert.equal(fs.existsSync(path.join(repo, ".agents", "skills", "project-helper")), false);
+});
+
+test("SDK skills mark all-omit handoffs complete without starting a session", async (t) => {
+  const repo = makeSkillRepo("omit");
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+
+  await runSdkSkillsAuthoring(repo);
+
+  const stage = readAuthoringState(repo).stages.skills;
+  assert.equal(stage?.status, "complete");
+  assert.equal(stage?.noSkillsRequired, true);
+});
+
+test("SDK skills reject configured model overrides even for all-omit handoffs", async (t) => {
+  const repo = makeSkillRepo("omit");
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+
+  await assert.rejects(
+    runSdkSkillsAuthoring(repo, { skills: "unsupported-model" }),
+    /Explicit skills model "unsupported-model" is unsupported for Copilot SDK/,
+  );
+  assert.equal(readAuthoringState(repo).stages.skills, undefined);
+});
+
+test("the stub offline lock blocks direct SDK skill authoring", async () => {
+  const prior = process.env.FORGE_RUN_WITH;
+  process.env.FORGE_RUN_WITH = "stub";
+  try {
+    await assert.rejects(runSdkSkillsAuthoring("/missing"), /offline lock/);
   } finally {
     if (prior === undefined) delete process.env.FORGE_RUN_WITH;
     else process.env.FORGE_RUN_WITH = prior;

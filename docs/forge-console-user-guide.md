@@ -117,11 +117,12 @@ Terminal, or select **Copilot SDK (experimental; PRD + feature PRD)** as the
 authoring runner. Approve or reject tool requests and type `/exit` when
 finished. The session validates canonical requirements on exit; review and
 approve them as usual. Feature authoring must create or change a feature
-document and pass canonical validation. SDK-backed team and project-skill
-feature-increment continuation is not implemented yet; explicitly select a
-classic runner for that workflow. Interactive SDK team generation is available
-separately through `forge-launcher sdk-team --repo <path>`, but is not yet a
-Console Terminal target. Project-skill generation remains classic-runner only.
+document and pass canonical validation. SDK-backed feature-increment
+continuation is not implemented yet; explicitly select a classic runner for
+that workflow. Interactive SDK team generation is available separately through
+`forge-launcher sdk-team --repo <path>`, followed by project-skill generation
+through `forge-launcher sdk-skills --repo <path>`. Neither command is a Console
+Terminal target.
 Idea authoring remains unsupported, and configured SDK model overrides fail
 without falling back. This option has additional
 [SDK prerequisites](workflow-engine.md#experimental-copilot-sdk)
