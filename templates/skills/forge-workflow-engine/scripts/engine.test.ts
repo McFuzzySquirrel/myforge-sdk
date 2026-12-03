@@ -937,6 +937,77 @@ test("SDK phase sessions resume from persisted state across engine runs", async 
   assert.equal(loadState(options.statePath)?.sessions?.["1"], "sdk-phase-session");
 });
 
+test("interrupted SDK phase work resumes its session without rerunning completed tasks", async (t) => {
+  const fixture = makeEngineFixture();
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  writeFileSync(join(fixture.root, ".agents", "agents", "project-orchestrator.md"),
+    "---\nname: project-orchestrator\ndescription: Coordinates work.\n---\nDelegate tasks to their owners.");
+  const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;
+  const first = manifest.phases[0]!.tasks[0]!;
+  manifest.phases[0]!.tasks.push({ ...first, id: "1.2", title: "Second task", description: "Second task", dependencies: ["1.1"] });
+  writeFileSync(fixture.manifestPath, JSON.stringify(manifest), "utf8");
+
+  const controller = new AbortController();
+  let secondRequestStarted: (() => void) | undefined;
+  const started = new Promise<void>((resolve) => { secondRequestStarted = resolve; });
+  let releaseRequest: (() => void) | undefined;
+  let requests = 0;
+  const sessions: string[] = [];
+  const session = {
+    sessionId: "sdk-phase-recovery",
+    on: () => () => {},
+    abort: async () => releaseRequest?.(),
+    sendAndWait: async () => {
+      requests += 1;
+      if (requests === 2) {
+        secondRequestStarted?.();
+        return await new Promise((resolve) => {
+          releaseRequest = () => resolve({ data: { content: "Task completed." } });
+        });
+      }
+      return { data: { content: "Task completed." } };
+    },
+  };
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async () => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => {
+        sessions.push("create");
+        return session;
+      },
+      resumeSession: async (id: string) => {
+        sessions.push(`resume:${id}`);
+        return session;
+      },
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const options = engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    sessionScope: "phase",
+    signal: controller.signal,
+    autoCommit: false,
+  });
+  const inFlight = runEngine(options);
+  await started;
+  controller.abort();
+  const paused = await inFlight;
+
+  assert.equal(paused.status, "paused");
+  assert.equal(paused.tasks["1.1"]?.status, "complete");
+  assert.equal(paused.tasks["1.2"]?.status, "pending");
+  assert.equal(paused.sessions?.["1"], "sdk-phase-recovery");
+
+  const resumed = await runEngine({ ...options, signal: undefined });
+  assert.equal(resumed.status, "complete");
+  assert.equal(resumed.tasks["1.1"]?.attempt, 1);
+  assert.equal(resumed.tasks["1.2"]?.status, "complete");
+  assert.deepEqual(resumed.tasks["1.2"]?.attemptHistory?.map((attempt) => attempt.outcome), ["cancelled", "passed"]);
+  assert.deepEqual(sessions, ["create", "resume:sdk-phase-recovery", "resume:sdk-phase-recovery"]);
+});
+
 test("SDK transport failures retry through the engine and preserve attempt history", async (t) => {
   const fixture = makeEngineFixture();
   t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
